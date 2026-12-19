@@ -119,15 +119,23 @@ Omitted init fields use those defaults. There is no prompt. An explicit blank
 or invalid value is rejected and nothing is written. `goldenpath run` executes
 `python -m <package>.main` from the project with the metadata env vars set.
 The default agent still exits 0 when MLflow is not installed.
-`ml-pipeline` and `data-pipeline` do not. Their init line says MLflow has to
-be importable on this interpreter before run, and a missing import prints
-that same next step instead of a traceback.
+`data-pipeline` does not. Its init line says MLflow has to be importable on
+this interpreter before run, and a missing import prints that same next step
+instead of a traceback. `ml-pipeline` reads an optional `entry` command from
+`config/project.yaml`, runs it without a shell, and writes the captured
+stdout and stderr back. A leading `python` or `python3` is this interpreter.
+No `entry` prints `entry: not set` and exits 0. It does not log a dummy
+metric and it does not require MLflow. `entry` must be a command string when
+it is set.
 `stdout_record: true`, or `goldenpath run --record`, writes the entrypoint's
 stdout to `records/stdout.txt` and prints a diff against the previous file.
 The first run prints `record: wrote records/stdout.txt`. The same bytes print
 `record: unchanged` and are not rewritten. A change prints
 `record: changed records/stdout.txt` and a unified diff. The file is only
-stdout, and it is meant to be committed. Without the field and without
+stdout. Generated projects ignore `records/`. Remove that gitignore line to
+commit the file. A zero exit with no stdout prints
+`record: empty records/stdout.txt` and exits 1. `check` does not read
+`main.py`, so it does not see that. Without the field and without
 `--record`, run is unchanged. `check` does not rewrite the entrypoint.
 `doctor` does not edit `main.py`. This does not import or install MLflow.
 `--target`, or `compute_target`, prints the fit plan before the entrypoint.

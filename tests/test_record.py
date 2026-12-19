@@ -61,7 +61,7 @@ class TestStdoutRecord(unittest.TestCase):
             self.assertIn("record: wrote records/stdout.txt", text)
             self.assertEqual(record.read_text(), "line one\nline two\n")
             self.assertNotIn("record:", record.read_text())
-            self.assertNotIn("records/", (project / ".gitignore").read_text())
+            self.assertIn("records/", (project / ".gitignore").read_text())
             script.write_text(CHANGED)
             out = io.StringIO()
             with self._patch(home), contextlib.redirect_stdout(out):
@@ -145,6 +145,83 @@ class TestStdoutRecord(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("stdout_record must be true or false", err.getvalue())
             self.assertFalse(marker.exists())
+            self.assertFalse((project / "records").exists())
+
+    def test_empty_stdout_after_a_zero_exit_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, stdout_record=True)
+            script = project / "src" / "printed" / "main.py"
+            script.write_text("raise SystemExit(0)\n")
+            before = script.read_bytes()
+            with self._patch(home):
+                self.assertEqual(main(["check", str(project)]), 0)
+                self.assertEqual(script.read_bytes(), before)
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["run", str(project)])
+            self.assertEqual(code, 1, out.getvalue() + err.getvalue())
+            self.assertIn("record: empty records/stdout.txt", err.getvalue())
+            self.assertEqual((project / "records" / "stdout.txt").read_text(), "")
+            self.assertEqual(script.read_bytes(), before)
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["run", str(project)])
+            self.assertEqual(code, 1, out.getvalue() + err.getvalue())
+            self.assertIn("record: empty records/stdout.txt", err.getvalue())
+
+    def test_a_failed_entrypoint_with_no_stdout_keeps_its_code(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, stdout_record=True)
+            (project / "src" / "printed" / "main.py").write_text("raise SystemExit(3)\n")
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 3, err.getvalue())
+            self.assertNotIn("record: empty", err.getvalue())
+
+    def test_ml_pipeline_entry_writes_captured_stdout_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / "home"
+            home.mkdir()
+            with self._patch(home):
+                code = main(["init", "wrapped", "--owner", "adam",
+                             "--template", "ml-pipeline", "--output", d])
+            self.assertEqual(code, 0)
+            project = Path(d) / "wrapped"
+            script = project / "src" / "wrapped" / "main.py"
+            before = script.read_bytes()
+            self._meta(
+                project,
+                stdout_record=True,
+                device_class="cpu",
+                entry='python -c "print(\'line one\')"',
+            )
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                self.assertEqual(main(["check", str(project)]), 0)
+                self.assertEqual(script.read_bytes(), before)
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["run", str(project)])
+            text = out.getvalue() + err.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("line one", out.getvalue())
+            self.assertIn("record: wrote records/stdout.txt", out.getvalue())
+            self.assertEqual((project / "records" / "stdout.txt").read_text(), "line one\n")
+            self.assertNotIn("accuracy", text)
+
+    def test_entry_must_be_a_command_string(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, entry=1)
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 1)
+            self.assertIn("entry must be a command string", err.getvalue())
             self.assertFalse((project / "records").exists())
 
     def _patch(self, home):

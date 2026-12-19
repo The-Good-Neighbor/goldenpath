@@ -61,6 +61,10 @@ def _check_compute(meta, errors):
         errors.append("weights_gb must be a number")
     if "stdout_record" in meta and type(meta.get("stdout_record")) is not bool:
         errors.append("stdout_record must be true or false")
+    if "entry" in meta:
+        value = meta.get("entry")
+        if not isinstance(value, str) or not value.strip():
+            errors.append("entry must be a command string")
     wants_endpoint = device == "model_endpoint" or (
         isinstance(needs, list) and "model_endpoint" in needs
     )

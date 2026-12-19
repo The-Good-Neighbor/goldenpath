@@ -71,7 +71,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | Command | 0 | non-zero |
 | --- | --- | --- |
 | `init` | project written, one `Next:` line | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
-| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record` or `device_class: cpu` with `needs: [cuda]`. 2: yaml or `src/<package>/main.py` missing, or the target name is not in the registry. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
+| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`, a bad `entry`, or `device_class: cpu` with `needs: [cuda]`. Also 1 when a recorded run exits 0 and writes no stdout. 2: yaml or `src/<package>/main.py` missing, or the target name is not in the registry. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
@@ -101,10 +101,15 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 `template`. `description` is optional. `init` writes only those keys. Add any
 other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
-`model_endpoint`), `device_class`, `weights_gb`, `data`, and `stdout_record`
-are optional and are checked when present. A `cpu` job cannot also need
-`cuda`. `stdout_record` must be true or false. When it is true, `run` saves
-stdout to `records/stdout.txt` and prints a diff. It does not use MLflow.
+`model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
+and `entry` are optional and are checked when present. A `cpu` job cannot
+also need `cuda`. `stdout_record` must be true or false. When it is true,
+`run` saves stdout to `records/stdout.txt` and prints a diff. It does not
+use MLflow. `entry` is a command string. The `ml-pipeline` entrypoint runs
+it without a shell and writes the captured stdout back. A leading `python`
+or `python3` means this interpreter. No `entry` prints `entry: not set`.
+That template does not log a dummy metric and does not require MLflow.
+`data-pipeline` still does.
 
 - `name` and `project`: lowercase slug, 2–63 characters, `[a-z0-9][a-z0-9_-]*`.
 - `owner`: handle or email, no spaces.
@@ -193,23 +198,35 @@ Match the stderr line, then do that one thing.
   run. Do not add it to the goldenpath package. That first run does not
   write `records/stdout.txt`.
 - **`record: wrote records/stdout.txt`.** That is success. The file is the
-  entrypoint's stdout, and it is meant to be committed. A later run prints
-  `record: changed records/stdout.txt` and a diff, or `record: unchanged`
-  when the bytes match and the file is left as it was. `check` does not
-  rewrite the entrypoint. `doctor` does not edit `main.py`. Pass `--record`
-  or set `stdout_record: true`. Neither imports MLflow. A fit plan printed
-  before the entrypoint is not part of that file.
+  entrypoint's stdout. Generated projects ignore `records/`. Remove that
+  `.gitignore` line only when the output is safe to publish. A later run
+  prints `record: changed records/stdout.txt` and a diff, or
+  `record: unchanged` when the bytes match and the file is left as it was.
+  `check` does not rewrite the entrypoint and does not read `main.py`.
+  `doctor` does not edit `main.py`. Pass `--record` or set
+  `stdout_record: true`. Neither imports MLflow. A fit plan printed before
+  the entrypoint is not part of that file.
+- **`record: empty records/stdout.txt`.** The entrypoint exited 0 and wrote
+  nothing, so `run` exits 1. `check` can still exit 0. A command whose
+  output was captured is not stdout until `main.py` writes it back. The
+  `ml-pipeline` template does that when `entry` is set. Set `entry` to the
+  command that already prints. Do not log a stand-in metric in its place.
 - **`run` printed `port:` and then the entrypoint.** That is success. The
   plan is not a refusal. A CPU job on a GPU machine says the GPU stays idle.
   The file named in a data binding is not copied, and a missing path does
   not stop the run. `--target` wins over `compute_target`. `doctor --target`
   is the check that returns 1. An unknown `--target` exits 2 and does not run.
+- **`entry: not set`.** This was `ml-pipeline` with no `entry` command.
+  Put the command that already prints in `config/project.yaml`, then
+  `goldenpath run`. The template writes that command's stdout back. It
+  does not need MLflow, and it does not log `accuracy=1.0`. An already
+  generated project keeps its old `main.py` until that file is edited.
 - **`Next: MLflow has to be importable on this interpreter before run.`**
-  This was `ml-pipeline` or `data-pipeline`. `goldenpath run` uses the
-  interpreter that installed goldenpath. It does not create a virtualenv
-  and it does not install `pyproject.toml`. Run the `pip install mlflow`
-  command on that interpreter, then `goldenpath run`. The entrypoint prints
-  this instead of a traceback.
+  This was `data-pipeline`. `goldenpath run` uses the interpreter that
+  installed goldenpath. It does not create a virtualenv and it does not
+  install `pyproject.toml`. Run the `pip install mlflow` command on that
+  interpreter, then `goldenpath run`. The entrypoint prints this instead
+  of a traceback.
 - **`error: entrypoint not found`.** `goldenpath run` looks for
   `src/<name-with-underscores>/main.py`. The name in `config/project.yaml`
   is the package name. Do not point `run` at a file that is not a project.

@@ -387,3 +387,16 @@ Tests: cpu plus needs cuda fails validation and does not run; a cpu project
 with a named binding runs locally when the path is missing; naming rtx4070
 prints the idle-GPU plan and still runs.
 ```
+
+Ticket J — the record and the entrypoint are the same result:
+```
+stdout_record saves whatever the entrypoint writes. A captured command is
+not that stdout until main.py writes it back. An empty records/stdout.txt
+after a zero exit is reported, and the run exits 1. check does not read
+main.py, so check can still exit 0. The ml-pipeline template runs an
+optional entry command from config/project.yaml and writes the captured
+stdout back. It does not import MLflow first and it does not log a dummy
+metric. No entry prints entry: not set. Generated projects ignore records/.
+Removing that gitignore line is the opt-in to commit the file.
+The command stays in the project file. The public repo does not contain it.
+```

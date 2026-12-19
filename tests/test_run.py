@@ -109,45 +109,73 @@ class TestFirstRun(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("entrypoint not found", err.getvalue())
 
-    def test_mlflow_templates_name_the_interpreter_before_run(self):
+    def test_data_pipeline_names_the_interpreter_before_run(self):
         phrase = "MLflow has to be importable on this interpreter before run."
         install = f"{shlex.quote(sys.executable)} -m pip install mlflow"
-        for template in ("ml-pipeline", "data-pipeline"):
-            with tempfile.TemporaryDirectory() as d:
-                out = io.StringIO()
-                with contextlib.redirect_stdout(out):
-                    code = main(["init", "job", "--owner", "adam",
-                                 "--template", template, "--output", d])
-                text = out.getvalue()
-                self.assertEqual(code, 0, text)
-                self.assertIn(phrase, text)
-                self.assertIn(install, text)
-                self.assertIn("&& goldenpath run", text)
-                project = Path(d) / "job"
-                meta = yaml.safe_load((project / "config" / "project.yaml").read_text())
-                self.assertNotIn("needs", meta)
-                self.assertFalse((project / "goldenpath.yaml").exists())
-                # Hide the installed MLflow from the child only.
-                (project / "src" / "sitecustomize.py").write_text(
-                    "import sys\n"
-                    "class _Block:\n"
-                    "    def find_spec(self, name, path, target=None):\n"
-                    "        if name == 'mlflow' or name.startswith('mlflow.'):\n"
-                    "            raise ModuleNotFoundError("
-                    "\"No module named 'mlflow'\", name='mlflow')\n"
-                    "        return None\n"
-                    "sys.meta_path.insert(0, _Block())\n"
-                )
-                err, shown = io.StringIO(), io.StringIO()
-                with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(err):
-                    run_code = run_project(project, capture=True)
-                combined = shown.getvalue() + err.getvalue()
-                self.assertEqual(run_code, 1, combined)
-                self.assertIn(phrase, combined)
-                self.assertIn(install, combined)
-                self.assertNotIn("Traceback", combined)
-                self.assertNotIn("accuracy", combined)
-                self.assertNotIn("rows_out", combined)
+        with tempfile.TemporaryDirectory() as d:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["init", "job", "--owner", "adam",
+                             "--template", "data-pipeline", "--output", d])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn(phrase, text)
+            self.assertIn(install, text)
+            self.assertIn("&& goldenpath run", text)
+            project = Path(d) / "job"
+            meta = yaml.safe_load((project / "config" / "project.yaml").read_text())
+            self.assertNotIn("needs", meta)
+            self.assertFalse((project / "goldenpath.yaml").exists())
+            # Hide the installed MLflow from the child only.
+            (project / "src" / "sitecustomize.py").write_text(
+                "import sys\n"
+                "class _Block:\n"
+                "    def find_spec(self, name, path, target=None):\n"
+                "        if name == 'mlflow' or name.startswith('mlflow.'):\n"
+                "            raise ModuleNotFoundError("
+                "\"No module named 'mlflow'\", name='mlflow')\n"
+                "        return None\n"
+                "sys.meta_path.insert(0, _Block())\n"
+            )
+            err, shown = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(err):
+                run_code = run_project(project, capture=True)
+            combined = shown.getvalue() + err.getvalue()
+            self.assertEqual(run_code, 1, combined)
+            self.assertIn(phrase, combined)
+            self.assertIn(install, combined)
+            self.assertNotIn("Traceback", combined)
+            self.assertNotIn("rows_out", combined)
+
+    def test_ml_pipeline_runs_without_mlflow_and_does_not_log_a_dummy(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main(["init", "job", "--owner", "adam",
+                             "--template", "ml-pipeline", "--output", d])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("set entry in config/project.yaml", text)
+            self.assertNotIn("pip install mlflow", text)
+            project = Path(d) / "job"
+            (project / "src" / "sitecustomize.py").write_text(
+                "import sys\n"
+                "class _Block:\n"
+                "    def find_spec(self, name, path, target=None):\n"
+                "        if name == 'mlflow' or name.startswith('mlflow.'):\n"
+                "            raise ModuleNotFoundError("
+                "\"No module named 'mlflow'\", name='mlflow')\n"
+                "        return None\n"
+                "sys.meta_path.insert(0, _Block())\n"
+            )
+            shown, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(err):
+                run_code = run_project(project, capture=True)
+            combined = shown.getvalue() + err.getvalue()
+            self.assertEqual(run_code, 0, combined)
+            self.assertIn("entry: not set", combined)
+            self.assertNotIn("accuracy", combined)
+            self.assertNotIn("Traceback", combined)
 
 if __name__ == "__main__":
     unittest.main()

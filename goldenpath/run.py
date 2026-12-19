@@ -82,10 +82,13 @@ def run_project(path, capture=False, record=False, target=None):
         if proc.stderr:
             sys.stderr.write(proc.stderr)
     if record:
-        problem = _write_record(root, stdout)
+        problem = _write_record(root, stdout, proc.returncode)
         if problem:
             print(f"error: {problem}", file=sys.stderr)
             return proc.returncode or 2
+        # check does not read main.py, so a zero exit with no stdout is reported here.
+        if proc.returncode == 0 and not stdout.strip():
+            return 1
     return proc.returncode
 
 
@@ -130,21 +133,25 @@ def _show_plan(meta, target_name):
     return 0
 
 
-def _write_record(root, text):
-    """Save stdout. Return an error string, or None. The file is only stdout."""
+def _write_record(root, text, returncode):
+    """Save stdout. Return an error string, or None. The file is only stdout.
+
+    A zero exit with no stdout prints record: empty. check never sees this.
+    """
     path = root / RECORD
+    blank = returncode == 0 and not text.strip()
     try:
         previous = path.read_text() if path.is_file() else None
         path.parent.mkdir(parents=True, exist_ok=True)
         if previous is None:
             path.write_text(text)
-            print(f"record: wrote {RECORD}")
+            _record_status(blank, "wrote")
             return None
         if previous == text:
-            print("record: unchanged")
+            _record_status(blank, "unchanged")
             return None
         path.write_text(text)
-        print(f"record: changed {RECORD}")
+        _record_status(blank, "changed")
         diff = "".join(difflib.unified_diff(
             previous.splitlines(keepends=True),
             text.splitlines(keepends=True),
@@ -157,3 +164,13 @@ def _write_record(root, text):
     except OSError as exc:
         return f"could not write the record: {exc}"
     return None
+
+
+def _record_status(blank, kind):
+    if blank:
+        print(f"record: empty {RECORD}", file=sys.stderr)
+        return
+    if kind == "unchanged":
+        print("record: unchanged")
+        return
+    print(f"record: {kind} {RECORD}")

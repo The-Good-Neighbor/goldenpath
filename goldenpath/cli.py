@@ -56,13 +56,18 @@ def cmd_init(a):
     return 0
 
 def _next_run(dest, template):
-    """One next step. The two MLflow templates do not run until that interpreter has it."""
+    """One next step. data-pipeline still needs MLflow. ml-pipeline does not."""
     run = f"cd {shlex.quote(str(dest))} && goldenpath run"
-    if template in ("ml-pipeline", "data-pipeline"):
+    if template == "data-pipeline":
         exe = shlex.quote(sys.executable)
         return (
             "Next: MLflow has to be importable on this interpreter before run. "
             f"{exe} -m pip install mlflow && {run}"
+        )
+    if template == "ml-pipeline":
+        return (
+            "Next: set entry in config/project.yaml to the command that already prints, "
+            f"then {run}"
         )
     return f"Next: {run}"
 

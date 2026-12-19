@@ -30,15 +30,19 @@ First public cut. Not published to PyPI.
 - `run --record`, or `stdout_record: true`, saves the entrypoint's stdout
   to `records/stdout.txt` and prints a diff. It does not import MLflow.
   Without that field or flag, run is unchanged. `check` and `doctor` do
-  not edit `main.py`.
+  not edit `main.py`. A zero exit that wrote nothing prints
+  `record: empty records/stdout.txt` and exits 1. Generated projects
+  ignore `records/`.
 - `run --target`, or `compute_target`, prints the fit plan and then runs
   locally. It does not copy a data binding and does not refuse a machine
   that lacks the file. An unknown target exits 2 before the entrypoint.
   A fit error is printed and does not change a successful exit.
-- `init` of `ml-pipeline` or `data-pipeline` says MLflow has to be importable
-  on this interpreter before run. A missing import prints that same next
-  step instead of a traceback. The goldenpath package does not depend on
-  MLflow.
+- `init` of `data-pipeline` says MLflow has to be importable on this
+  interpreter before run. A missing import prints that same next step
+  instead of a traceback. The goldenpath package does not depend on MLflow.
+- `ml-pipeline` reads `entry` from `config/project.yaml`, runs that command,
+  and writes its stdout back. It does not log `accuracy=1.0` and it does
+  not ask for MLflow first. No `entry` prints `entry: not set`.
 - `targets discover` probes this machine and merges it into `targets.yaml`.
   Other entries are kept. No other host is contacted.
 - `targets onboard` detects this machine, Docker, loopback model ports, SSH

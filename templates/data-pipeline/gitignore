@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 mlruns/
 .env
+# Local run output. Remove this line to commit it.
+records/

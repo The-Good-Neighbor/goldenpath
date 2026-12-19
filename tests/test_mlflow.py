@@ -40,7 +40,6 @@ class TestMLflowTemplates(unittest.TestCase):
 
     def test_entrypoints_log_a_real_payload(self):
         expects = {
-            "ml-pipeline": 'log_metric("accuracy", 1.0)',
             "agent": 'log_param("example_input", "hello")',
             "data-pipeline": 'log_metric("rows_out", 3)',
         }
@@ -51,6 +50,14 @@ class TestMLflowTemplates(unittest.TestCase):
                 generate(meta, dest)
                 text = (dest / "src" / "churn_model" / "main.py").read_text()
             self.assertIn(snippet, text, template)
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "churn-model"
+            generate(GOOD, dest)
+            text = (dest / "src" / "churn_model" / "main.py").read_text()
+            self.assertIn('sys.stdout.write(proc.stdout or "")', text)
+            self.assertNotIn("accuracy", text)
+            self.assertNotIn("import mlflow", text)
+            self.assertIn("records/", (dest / ".gitignore").read_text())
 
 if __name__ == "__main__":
     unittest.main()

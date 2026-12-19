@@ -74,20 +74,28 @@ goldenpath targets onboard                 # print a table; add --yes to write i
 goldenpath doctor churn-model --target rtx4070
 ```
 An explicit blank or invalid value is rejected and nothing is written.
-`ml-pipeline` and `data-pipeline` import MLflow on the same interpreter that
-runs `goldenpath`. Init says so. Install it there before `goldenpath run`.
-Those two templates do not create a virtualenv and do not install
-`pyproject.toml`. If that import is missing, the entrypoint prints the same
-next step instead of a traceback. The goldenpath package does not depend on
-MLflow. The `agent` template still runs without it.
+`data-pipeline` imports MLflow on the same interpreter that runs
+`goldenpath`. Init says so. Install it there before `goldenpath run`.
+It does not create a virtualenv and does not install `pyproject.toml`.
+If that import is missing, the entrypoint prints the same next step instead
+of a traceback. `ml-pipeline` does not need MLflow to run. Set `entry` in
+`config/project.yaml` to the command that already prints. The generated
+entrypoint runs that command and writes its stdout back. It does not log a
+dummy metric. With no `entry`, it prints `entry: not set` and exits 0.
+The goldenpath package does not depend on MLflow. The `agent` template
+still runs without it.
 
 Optional `stdout_record: true` in `config/project.yaml`, or
 `goldenpath run --record`, saves the lines the entrypoint already prints to
 `records/stdout.txt` and prints a diff against the previous file. The same
-bytes print `record: unchanged` and are not rewritten. It does not import or
-install MLflow. Without the field and without `--record`, run is unchanged,
-including the agent first run. `check` does not rewrite the entrypoint.
-`doctor` does not edit `main.py`. The file is meant to be committed.
+bytes print `record: unchanged` and are not rewritten. A zero exit that
+wrote nothing prints `record: empty records/stdout.txt` and exits 1.
+`check` does not look at `main.py`, so it can still exit 0. It does not
+import or install MLflow. Without the field and without `--record`, run is
+unchanged, including the agent first run. `check` does not rewrite the
+entrypoint. `doctor` does not edit `main.py`. Generated projects ignore
+`records/`. Remove that line from `.gitignore` only when the output is safe
+to publish.
 
 Generated project: `README.md`, `pyproject.toml`, `src/<pkg>/` (entry point +
 MLflow `tracking.py` that tags every run from `config/project.yaml` and logs

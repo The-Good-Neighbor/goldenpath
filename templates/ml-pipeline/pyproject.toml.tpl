@@ -7,7 +7,7 @@ name="{{name}}"
 version="0.1.0"
 description="{{description}}"
 requires-python=">=3.11"
-dependencies=["mlflow","pyyaml"]
+dependencies=["pyyaml"]
 
 [tool.setuptools.packages.find]
 where=["src"]

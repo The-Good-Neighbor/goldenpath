@@ -1,5 +1,5 @@
 name: ml-pipeline
-description: Train a model and log the run to MLflow.
+description: Run an entry command and keep the lines it prints.
 variables:
   name: {}
   owner: {}
