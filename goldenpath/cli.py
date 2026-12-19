@@ -12,6 +12,7 @@ from .policy import PolicyError, discover_policy, enforce_policy
 from .run import run_project
 from .probe import discover_to
 from .targets import TargetError, assess, discover_targets, format_plan, format_registry
+from .ui import serve
 
 def _allowed_templates():
     return tuple(dict.fromkeys((*TEMPLATES, *template_names())))
@@ -149,6 +150,9 @@ def cmd_targets(a):
 def cmd_run(a):
     return run_project(a.path)
 
+def cmd_ui(a):
+    return serve(a.root, a.port)
+
 def cmd_deploy(a):
     if a.dry_run and a.apply:
         print("error: pass only one of --dry-run and --apply", file=sys.stderr)
@@ -212,6 +216,10 @@ def main(argv=None):
     r = sub.add_parser("run", help="run the project entrypoint with metadata env vars")
     r.add_argument("path", nargs="?", default=".")
     r.set_defaults(fn=cmd_run)
+    ui_parser = sub.add_parser("ui", help="open a local page for projects in this folder")
+    ui_parser.add_argument("--root", default=".", help="folder to list (default: .)")
+    ui_parser.add_argument("--port", type=int, default=8765)
+    ui_parser.set_defaults(fn=cmd_ui)
     c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
     c.add_argument("path", nargs="?", default=".")
     c.set_defaults(fn=cmd_check, fix=False)

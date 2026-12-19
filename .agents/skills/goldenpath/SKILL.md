@@ -4,7 +4,7 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, run, list targets, or discover this machine for a goldenpath project, fix a policy or metadata
+  doctor, check, deploy, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
   error, add a template, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
@@ -43,6 +43,7 @@ goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
 goldenpath targets                        # list the fleet; no connection
 goldenpath targets discover               # probe this machine; merge targets.yaml
+goldenpath ui                             # local page on 127.0.0.1:8765 only
 goldenpath doctor <project> --target <name>
                                           # fit check and port plan; no copy
 ```
@@ -64,6 +65,7 @@ and writes nothing.
 | `deploy` | dry-run plan, or containers created | 2: bad metadata, unknown target, or no Dockerfile. Docker's own code if `--apply` fails. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
 | `targets discover` | this machine merged into `targets.yaml` | 2: the destination is not a valid registry. The file is left as it was. |
+| `ui` | prints `Next: open http://127.0.0.1:<port>` and serves that page | 2: the port is already in use. |
 | `doctor --target` | drift result, then the fit plan | 1: this target cannot start the job. 2: the name is not in the registry. Nothing is copied. |
 
 `--dry-run` is the default. Passing both `--dry-run` and `--apply` exits 2.
@@ -144,6 +146,11 @@ Match the stderr line, then do that one thing.
   `~/.config/goldenpath/templates/` replaces the built-in, so a broken file
   there is enough. Fix or remove that directory. In a checkout,
   `templates/ml-pipeline/template.yaml` must exist.
+- **`goldenpath ui` is open.** It listens on `127.0.0.1` only. Each page
+  has one `Next:` line. Creating a project calls `init`. Saving details
+  edits `config/project.yaml` and leaves every other key alone. Run and the
+  deploy plan call `run` and `deploy`. The page's deploy action is a dry
+  run: it does not build a container and it does not take a cloud target.
 - **`targets discover` replaced the sample fleet.** A user file wins over
   `examples/targets.yaml`. Discover writes this machine only. Copy the
   example to `~/.config/goldenpath/targets.yaml` or `./targets.yaml` first

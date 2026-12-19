@@ -14,8 +14,12 @@ def _allowed_templates():
         found = ()
     return tuple(dict.fromkeys((*TEMPLATES, *found)))
 
-def run_project(path):
-    """Execute src/<package>/main.py with GOLDENPATH_* set from project.yaml."""
+def run_project(path, capture=False):
+    """Execute src/<package>/main.py with GOLDENPATH_* set from project.yaml.
+
+    capture=True collects the entrypoint's output and writes it to this process,
+    so a caller can redirect it. The command-line default leaves the streams alone.
+    """
     root, config = _locate(path)
     if not config.is_file():
         print(f"error: {config} not found", file=sys.stderr)
@@ -45,5 +49,15 @@ def run_project(path):
     src = str(root / "src")
     previous = env.get("PYTHONPATH")
     env["PYTHONPATH"] = src if not previous else src + os.pathsep + previous
-    proc = subprocess.run([sys.executable, "-m", f"{package}.main"], cwd=root, env=env)
+    kwargs = {"cwd": root, "env": env}
+    if capture:
+        kwargs["stdout"] = subprocess.PIPE
+        kwargs["stderr"] = subprocess.PIPE
+        kwargs["text"] = True
+    proc = subprocess.run([sys.executable, "-m", f"{package}.main"], **kwargs)
+    if capture:
+        if proc.stdout:
+            sys.stdout.write(proc.stdout)
+        if proc.stderr:
+            sys.stderr.write(proc.stderr)
     return proc.returncode

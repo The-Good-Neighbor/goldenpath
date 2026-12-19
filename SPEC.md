@@ -84,6 +84,8 @@ goldenpath init <name> [--owner <h>] [--cost-center <cc>] [--environment <env>]
                        # defaults: git owner, personal, dev, template agent.
                        # Prints one next-step line. No prompt.
 goldenpath run [path]          # run the generated entrypoint with GOLDENPATH_* set
+goldenpath ui [--root .] [--port 8765]
+                           # local page; calls the same commands; loopback only
 goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
 goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid

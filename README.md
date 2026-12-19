@@ -34,7 +34,9 @@ account name if git has none), the cost center is `personal`, the environment is
 and the template is `agent`. Init prints one next step and does not prompt.
 The agent prints `hello world` when MLflow is not installed, and logs the
 example run when it is. Recording this machine is optional and not required
-for that first run: `goldenpath targets discover`.
+for that first run: `goldenpath targets discover`. A local page for the same
+commands is also optional: `goldenpath ui` serves only this computer at
+`http://127.0.0.1:8765`. It is not required, and it does not deploy to the cloud.
 
 Set the metadata yourself when you want to:
 

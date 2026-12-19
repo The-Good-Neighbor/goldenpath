@@ -29,3 +29,6 @@ First public cut. Not published to PyPI.
   default agent still runs when MLflow is not installed.
 - `targets discover` probes this machine and merges it into `targets.yaml`.
   Other entries are kept. No other host is contacted.
+- `ui` serves a local page on 127.0.0.1 to list and create projects, edit
+  details, list machines, run, and show a deploy plan. It calls the same
+  functions as the CLI. Deploy from the page is a dry run.
