@@ -13,7 +13,11 @@ class TemplateError(Exception):
         super().__init__("; ".join(self.errors))
 
 def builtin_root():
-    return Path(__file__).resolve().parents[1] / "templates"
+    """Repo checkouts use templates/. Wheels ship goldenpath/builtin_templates."""
+    repo = Path(__file__).resolve().parents[1] / "templates"
+    if (repo / "ml-pipeline" / "template.yaml").is_file():
+        return repo
+    return Path(__file__).resolve().parent / "builtin_templates"
 
 def user_root(home=None):
     base = Path(home) if home is not None else Path.home()

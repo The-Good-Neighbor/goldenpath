@@ -1,8 +1,10 @@
 # goldenpath
 
-> **Placeholder name.** v0.1 — built 2026-12-19 as a reaction-ready first cut.
+[![CI](https://github.com/The-Good-Neighbor/goldenpath/actions/workflows/ci.yml/badge.svg)](https://github.com/The-Good-Neighbor/goldenpath/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](pyproject.toml)
 
-Launch ML, agent, and data-pipeline projects on a golden path: one command
+v0.1. Launch ML, agent, and data-pipeline projects on a golden path: one command
 scaffolds a production-shaped project with **required** ownership/cost
 metadata (owner, project, cost center, environment), and that metadata is
 propagated as tags into cloud resources, MLflow runs, Docker labels,
@@ -17,7 +19,11 @@ upstream of all of them that makes clean tags unavoidable.
 
 ## Quickstart
 ```bash
-pip install -e .            # from this repo; needs Python 3.11+, PyYAML
+# from a checkout. Not on PyPI yet.
+python3 -m pip install -e .
+# or, without a checkout:
+# python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@main"
+
 goldenpath init churn-model --owner adam --cost-center CC-1042 \
     --environment dev --template ml-pipeline
 goldenpath validate churn-model
@@ -80,8 +86,9 @@ audit, template drift detection, cost-dashboard integrations. See `SPEC.md`.
 ```bash
 python3 -m unittest discover -s tests -v
 ```
-Building this with an AI coding assistant? See `GROK_PROMPTS.md` for a
-sequenced set of copy-paste build tickets.
+See `CONTRIBUTING.md` for setup, how to add a template, and the clean-room
+rule (no employer code, no secrets). Building this with an AI coding
+assistant? See `GROK_PROMPTS.md` for a sequenced set of copy-paste build tickets.
 
 ## License
 Apache-2.0. See `LICENSE`.

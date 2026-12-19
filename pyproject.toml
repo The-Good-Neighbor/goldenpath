@@ -5,13 +5,38 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "goldenpath"
 version = "0.1.0"
-description = "Golden-path launcher for ML/agent projects: required metadata, propagated tags, cost-ready from day one."
+description = "Golden-path launcher for ML and agent projects: required ownership metadata, propagated as tags."
+readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{name = "Adam Oh", email = "adam@thegoodneighbor.io"}]
+keywords = ["mlops", "templates", "cost-allocation", "metadata"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
 dependencies = ["pyyaml>=6"]
+
+[project.urls]
+Homepage = "https://github.com/The-Good-Neighbor/goldenpath"
+Repository = "https://github.com/The-Good-Neighbor/goldenpath"
+Issues = "https://github.com/The-Good-Neighbor/goldenpath/issues"
+Changelog = "https://github.com/The-Good-Neighbor/goldenpath/blob/main/CHANGELOG.md"
 
 [project.scripts]
 goldenpath = "goldenpath.cli:main"
 
+[tool.setuptools]
+include-package-data = true
+
 [tool.setuptools.packages.find]
 include = ["goldenpath*"]
+
+[tool.setuptools.cmdclass]
+build_py = "goldenpath._build.build_py_with_templates"

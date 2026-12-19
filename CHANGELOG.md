@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 — 2026-12-19
+
+First public cut. Not published to PyPI.
+
+- `init`, `validate`, and `tags` require owner, project, cost center, and
+  environment, and print those values as AWS tags, MLflow tags, Docker
+  labels, and Kubernetes labels.
+- Built-in templates: `ml-pipeline`, `agent`, `data-pipeline`. A directory
+  in `templates/` or `~/.config/goldenpath/templates/` is picked up without
+  a CLI change.
+- `doctor` compares Dockerfile labels, CI env, and the README metadata block
+  with `config/project.yaml`. `--fix` rewrites those derived files only.
+- `check` runs `validate` and `doctor` and does not rewrite files. The
+  repo-root GitHub Action and the pre-commit hook call it.
+- Generated projects log an MLflow run tagged from `config/project.yaml`.
+  The goldenpath package does not depend on MLflow.
+- `deploy` targets local Docker. The default is a dry-run. `--apply` builds
+  the image and starts the container. Both calls carry every goldenpath label.
+- Optional org policy (`--policy`, `GOLDENPATH_POLICY`, or
+  `./goldenpath-policy.yaml`) can require extra fields and restrict
+  environments, templates, cost centers, and project names. No policy file
+  leaves validation unchanged.
