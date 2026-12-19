@@ -1,0 +1,20 @@
+name: ci-pipeline
+version: 0.1.0
+engine: terraform
+inputs: {}
+outputs:
+  workflow:
+    required: false
+    description: CI workflow path
+requires: []
+required_metadata:
+  - name
+  - owner
+  - project
+  - cost_center
+  - environment
+capabilities:
+  - ci
+cost_drivers:
+  - minutes
+infra: infra

@@ -102,6 +102,8 @@ goldenpath targets discover [--file path]
                            # probe this machine and merge it into targets.yaml
 goldenpath doctor [path] --target <name>
                            # fit check and port plan; does not connect or copy
+goldenpath compose [path]      # check goldenpath.yaml. Writes nothing.
+                           # exit 0 valid, 1 invalid, 2 missing or not YAML
 ```
 Omitted init fields use those defaults. There is no prompt. An explicit blank
 or invalid value is rejected and nothing is written. `goldenpath run` executes
@@ -277,6 +279,15 @@ Generic pattern (clean-room): a production deploy is composed, not monolithic.
 - **Multi-container / sidecars**: a service module can declare sidecar
   containers (proxy, VPN client, log shipper) as sub-modules with their own
   tags and resource limits.
+
+Shipped: `goldenpath compose [path]` reads `goldenpath.yaml` and checks
+pinned versions, required inputs, metadata, module `requires`, and
+environment profiles. It does not generate Terraform and it does not
+deploy. A project does not need this file for `init` or `run`.
+Fixtures: modules `ci-pipeline` and `container-service`, recipe
+`agent-service`, example `examples/goldenpath.yaml`. The manifest `engine`
+field defaults to `terraform`. No other engine is accepted. Generating the
+thin root is a later step.
 
 ## Addendum 4 (2026-12-19): porting a job
 

@@ -1,0 +1,10 @@
+name: agent-service
+version: 0.1.0
+description: A container service and the CI pipeline that builds it.
+modules:
+  - name: ci-pipeline
+    version: 0.1.0
+  - name: container-service
+    version: 0.1.0
+    inputs:
+      port: "8080"

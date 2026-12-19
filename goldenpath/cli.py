@@ -6,6 +6,7 @@ from .generate import generate
 from .tags import format_tags
 from .templates import TemplateError, template_names
 from .doctor import doctor
+from .compose import run_compose
 from .connect import connect_aws
 from .deploy import run_deploy
 from .defaults import default_owner
@@ -170,6 +171,9 @@ def cmd_check(a):
     doctor_code = cmd_doctor(a)
     return validate_code or doctor_code
 
+def cmd_compose(a):
+    return run_compose(a.path)
+
 def main(argv=None):
     try:
         names = template_names()
@@ -227,6 +231,10 @@ def main(argv=None):
     c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
     c.add_argument("path", nargs="?", default=".")
     c.set_defaults(fn=cmd_check, fix=False)
+    comp = sub.add_parser("compose", help="check a composition of pinned modules")
+    comp.add_argument("path", nargs="?", default="goldenpath.yaml",
+                      help="goldenpath.yaml, or a directory that contains it")
+    comp.set_defaults(fn=cmd_compose)
     conn = sub.add_parser("connect", help="save a cloud credential reference and check identity")
     conn_sub = conn.add_subparsers(dest="provider", required=True)
     aws_p = conn_sub.add_parser("aws", help="check AWS with a read-only identity call")

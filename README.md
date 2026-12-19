@@ -42,6 +42,10 @@ Connecting AWS is also optional and not required for that first run.
 have and saves only that reference. It does not copy the key into the project.
 `goldenpath deploy --target aws` then prints a plan, a service URL, and a
 monthly estimate. Nothing is created until you add `--apply`.
+A composition file is also optional and not required for that first run.
+`goldenpath compose examples/goldenpath.yaml` checks pinned modules,
+required inputs, and environment profiles. It writes nothing and does not
+generate infrastructure.
 
 Set the metadata yourself when you want to:
 
@@ -56,6 +60,7 @@ goldenpath check churn-model               # validate + doctor; non-zero if eith
 goldenpath deploy churn-model               # local Docker dry-run; add --apply to run it
 goldenpath connect aws                     # optional; saves a profile or env reference
 goldenpath deploy churn-model --target aws # optional dry-run; add --apply to create
+goldenpath compose examples/goldenpath.yaml # optional; checks pins, writes nothing
 goldenpath targets                         # example fleet, or your targets.yaml
 goldenpath doctor churn-model --target rtx4070
 ```
@@ -144,9 +149,9 @@ audit, template drift detection, cost-dashboard integrations. See `SPEC.md`.
 
 Agents that scaffold, validate, or debug a project should read
 [`.agents/skills/goldenpath/SKILL.md`](.agents/skills/goldenpath/SKILL.md)
-before editing metadata or tags. That file is the context starter: install,
-commands, exit codes, and what to do with a doctor, policy, deploy, or
-MLflow failure.
+before editing metadata, tags, or a composition file. That file is the
+context starter: install, commands, exit codes, and what to do with a
+doctor, policy, deploy, compose, or MLflow failure.
 
 Grok, Cursor, Codex, and other agents that scan `.agents/skills/` load it
 from a checkout of this repo. Claude Code does not scan that directory, so

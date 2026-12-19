@@ -1,0 +1,30 @@
+# Optional. The first run does not need this file.
+recipe: agent-service
+recipe_version: "0.1.0"
+metadata:
+  name: helper
+  owner: adam
+  project: helper
+  cost_center: personal
+  environment: dev
+  template: agent
+modules:
+  - name: ci-pipeline
+    version: "0.1.0"
+  - name: container-service
+    version: "0.1.0"
+    inputs:
+      port: "8080"
+profiles:
+  dev:
+    account: example
+    region: us-east-1
+    network: default
+  uat:
+    account: example
+    region: us-east-1
+    network: default
+  prod:
+    account: example
+    region: us-east-1
+    network: default

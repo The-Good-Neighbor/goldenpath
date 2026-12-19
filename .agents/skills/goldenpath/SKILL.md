@@ -4,8 +4,8 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, connect aws, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
-  error, add a template, or explain why Docker, CI, MLflow, or Kubernetes
+  doctor, check, deploy, connect aws, compose, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
+  error, add a template, check a composition of pinned modules, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
 
@@ -29,7 +29,7 @@ python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@
 
 ## What to run
 
-Commands other than `targets` and `connect` take the project directory, or `config/project.yaml`.
+Commands other than `targets`, `connect`, and `compose` take the project directory, or `config/project.yaml`. `compose` takes a `goldenpath.yaml` path, or a directory that contains that file.
 
 ```bash
 goldenpath init <name> [--owner <handle>] [--project <slug>] \
@@ -44,6 +44,7 @@ goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
 goldenpath connect aws                    # save a profile or env reference
 goldenpath deploy <project> --target aws  # App Runner dry-run; --apply creates it
+goldenpath compose [goldenpath.yaml]      # check pins; writes nothing
 goldenpath targets                        # list the fleet; no connection
 goldenpath targets discover               # probe this machine; merge targets.yaml
 goldenpath ui                             # local page on 127.0.0.1:8765 only
@@ -55,7 +56,8 @@ Omitted init flags default to owner from `git config --global user.email`
 (then `user.name`, then the account name), cost center `personal`,
 environment `dev`, and template `agent`. A git name with spaces is skipped.
 Init prints one `Next:` line. There is no prompt. An explicit blank exits 2
-and writes nothing.
+and writes nothing. `init` does not write `goldenpath.yaml`. A composition
+is optional. `compose` checks it and does not generate infrastructure.
 
 | Command | 0 | non-zero |
 | --- | --- | --- |
@@ -65,6 +67,7 @@ and writes nothing.
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | both passed | the validate code, otherwise the doctor code. Never rewrites. |
+| `compose` | pins, inputs, and profiles ok. One `Next:` line. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
 | `connect aws` | reference saved, one `Next:` line | 2: identity failed, the aws CLI is missing, or the home file is invalid. Nothing is written. |
 | `deploy` | dry-run plan, or the target was created | 2: bad metadata, unknown target, no Dockerfile, or aws is not connected. Docker's own code, or the aws CLI's, if `--apply` fails. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
@@ -187,6 +190,11 @@ Match the stderr line, then do that one thing.
 - **doctor exit 2.** The yaml is missing, not valid YAML, or fails the
   schema. `--fix` will not repair that. Fix `config/project.yaml`, then
   check again.
+- **`error: composition is invalid:`.** Read the bullet. A version must be
+  `N.N.N`, a required input is missing, metadata is incomplete, or a module
+  `requires` another module that is not listed. `goldenpath compose` does
+  not generate Terraform and does not deploy. The first `init` / `run` does
+  not need `goldenpath.yaml`. Exit 2 means the file is missing or not YAML.
 - **`check` failed.** It prints both results and writes nothing. It also
   enforces a discovered policy even though it has no `--policy` flag. Look
   for `GOLDENPATH_POLICY` and for `goldenpath-policy.yaml` in the working
@@ -228,6 +236,8 @@ Match the stderr line, then do that one thing.
 - Do not add a cloud SDK. Local deploy shells out to `docker`. AWS deploy
   shells out to the `aws` CLI and to `docker`. Do not copy keys into the
   repo or into `connections.yaml`.
+- Do not treat `compose` as a deploy. It checks the composition and writes
+  nothing. It does not generate Terraform.
 - Do not publish the package, open a PyPI account, or create a release
   unless the user explicitly says to.
 - Do not treat `docs/control-plane-design.md` as behavior. It is a design

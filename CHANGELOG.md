@@ -38,3 +38,7 @@ First public cut. Not published to PyPI.
   including every tag, a URL, and a monthly estimate. `--apply` builds the
   image and asks AWS to create that service. The default target is still
   local Docker.
+- `compose` checks a `goldenpath.yaml` of pinned modules, required inputs,
+  metadata, and environment profiles. It does not generate infrastructure.
+  The first run does not need the file. Example modules are `ci-pipeline`
+  and `container-service`. The example recipe is `agent-service`.

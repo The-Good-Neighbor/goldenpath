@@ -1,5 +1,7 @@
 include README.md LICENSE NOTICE CONTRIBUTING.md CHANGELOG.md pyproject.toml
 include action.yml .pre-commit-hooks.yaml
 recursive-include templates *
+recursive-include modules *
+recursive-include recipes *
 recursive-include examples *
 recursive-include tests *.py

@@ -1,0 +1,24 @@
+name: container-service
+version: 0.1.0
+engine: terraform
+inputs:
+  port:
+    required: true
+    description: Port the container listens on
+outputs:
+  url:
+    required: false
+    description: Service URL
+requires: []
+required_metadata:
+  - name
+  - owner
+  - project
+  - cost_center
+  - environment
+capabilities:
+  - container
+cost_drivers:
+  - vcpu_hour
+  - gb_hour
+infra: infra
