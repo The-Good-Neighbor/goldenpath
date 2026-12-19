@@ -34,7 +34,9 @@ account name if git has none), the cost center is `personal`, the environment is
 and the template is `agent`. Init prints one next step and does not prompt.
 The agent prints `hello world` when MLflow is not installed, and logs the
 example run when it is. Recording this machine is optional and not required
-for that first run: `goldenpath targets discover`. A local page for the same
+for that first run: `goldenpath targets discover`. `goldenpath targets onboard`
+prints the same kind of inventory, plus SSH aliases and cloud profile names,
+and writes it only when you pass `--yes`. A local page for the same
 commands is also optional: `goldenpath ui` serves only this computer at
 `http://127.0.0.1:8765`. It is not required, and it does not deploy to the cloud.
 Connecting AWS is also optional and not required for that first run.
@@ -68,6 +70,7 @@ goldenpath compose examples/goldenpath.yaml # optional; checks pins, writes noth
 goldenpath compose examples/goldenpath.yaml --write # optional thin root; does not apply
 goldenpath upgrade --check examples/goldenpath.yaml # optional; reports bumps, changes nothing
 goldenpath targets                         # example fleet, or your targets.yaml
+goldenpath targets onboard                 # print a table; add --yes to write it
 goldenpath doctor churn-model --target rtx4070
 ```
 An explicit blank or invalid value is rejected and nothing is written.
@@ -121,6 +124,15 @@ and leaves every other name alone. It does not SSH, and it does not copy the
 sample fleet. Apple silicon is recorded as unified memory with `gpu: false`,
 because that GPU is not CUDA. A discrete NVIDIA card sets `gpu: true` and
 `gpu_memory_gb`.
+
+`goldenpath targets onboard` detects this machine, whether `docker info`
+responds, model ports on `127.0.0.1`, SSH host aliases, and cloud profile
+names. `--describe "DGX Spark running vLLM, a Windows box with a 4070 named
+win-box, two Pis, prod is AWS us-east-1."` adds machines that detection
+missed. The keyword parser is the source of truth. A model already
+listening on this machine may only add names. Nothing is written until
+`--yes`. A failed probe is saved as unverified and does not block `init`.
+The file stores names, not keys, account ids, or addresses.
 
 `compute_target` and `needs` in `config/project.yaml` are optional. A project
 that needs `cuda` fits `rtx4070` and does not fit `pi-1`. A CPU job with a

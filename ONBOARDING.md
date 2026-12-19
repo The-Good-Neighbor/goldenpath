@@ -4,6 +4,17 @@ Principle: **detect first, describe second, confirm always.**
 An LLM is an optional parser, never the source of truth, never touches
 credentials.
 
+## Shipped
+`goldenpath targets onboard [--file PATH] [--describe TEXT] [--yes]`.
+
+Detection runs first: this machine, Docker, loopback model ports, SSH
+aliases, and cloud profile names. `--describe` adds machines the detector
+missed. A model already listening on 127.0.0.1 may suggest extra names.
+The keyword parser wins when they disagree. Without `--yes` the command
+prints the table and writes nothing. It does not prompt, and `init` does
+not call it. A failed probe is saved as `verified: false` and does not
+block `init`. Keys, account ids, and addresses are not written.
+
 ## Flow (`goldenpath init` / `goldenpath targets add`)
 1. **Auto-detect** (deterministic, instant, offline): OS/arch/RAM/GPU,
    Docker, Ollama/model endpoints on localhost, SSH config hosts,

@@ -4,7 +4,7 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, connect aws, compose, upgrade, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
+  doctor, check, deploy, connect aws, compose, upgrade, run, list targets, discover this machine, onboard targets, or open the local UI for a goldenpath project, fix a policy or metadata
   error, add a template, check a composition of pinned modules, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
@@ -51,6 +51,8 @@ goldenpath upgrade --check [goldenpath.yaml]
                                           # pin bumps; changes nothing
 goldenpath targets                        # list the fleet; no connection
 goldenpath targets discover               # probe this machine; merge targets.yaml
+goldenpath targets onboard [--describe TEXT] [--yes]
+                                          # table first; --yes writes it
 goldenpath ui                             # local page on 127.0.0.1:8765 only
 goldenpath doctor <project> --target <name>
                                           # fit check and port plan; no copy
@@ -59,7 +61,8 @@ goldenpath doctor <project> --target <name>
 Omitted init flags default to owner from `git config --global user.email`
 (then `user.name`, then the account name), cost center `personal`,
 environment `dev`, and template `agent`. A git name with spaces is skipped.
-Init prints one `Next:` line. There is no prompt. An explicit blank exits 2
+Init prints one `Next:` line. There is no prompt. `targets onboard` does
+not add one. An explicit blank exits 2
 and writes nothing. `init` does not write `goldenpath.yaml`. A composition
 is optional. `compose` checks it and writes nothing. `compose --write`
 writes a thin root and does not apply. `upgrade --check` only reports bumps.
@@ -79,6 +82,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `deploy` | dry-run plan, or the target was created | 2: bad metadata, unknown target, no Dockerfile, or aws is not connected. Docker's own code, or the aws CLI's, if `--apply` fails. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
 | `targets discover` | this machine merged into `targets.yaml` | 2: the destination is not a valid registry. The file is left as it was. |
+| `targets onboard` | table printed. `--yes` merges rows, including unverified ones. | 2: `--yes` and the destination is not a valid registry. The file is left as it was. |
 | `ui` | prints `Next: open http://127.0.0.1:<port>` and serves that page | 2: the port is already in use. |
 | `doctor --target` | drift result, then the fit plan | 1: this target cannot start the job. 2: the name is not in the registry. Nothing is copied. |
 
@@ -174,6 +178,10 @@ Match the stderr line, then do that one thing.
   example to `~/.config/goldenpath/targets.yaml` or `./targets.yaml` first
   if those other names should stay; discover then refreshes this machine
   and leaves the rest. It does not SSH.
+- **`targets onboard` printed a table and did not write.** That is success
+  without `--yes`. Re-run the printed `Next:` line to write the rows. A row
+  with `verified: false` is still saved. `init` does not read it and does
+  not prompt. The command stores a profile name, not a key or an address.
 - **`run` printed `hello world`.** The default agent found no MLflow and
   still finished. Install MLflow on that same interpreter to log the example
   run. Do not add it to the goldenpath package.
@@ -251,7 +259,8 @@ Match the stderr line, then do that one thing.
 
 - Do not put secrets, employer code, or real account ids in examples,
   templates, or commits. The public examples are `adam`, `CC-1042`, and
-  `churn-model`.
+  `churn-model`. `targets onboard` may record a gcloud or az profile name.
+  It does not connect those clouds and it does not deploy to them.
 - Do not add a cloud SDK. Local deploy shells out to `docker`. AWS deploy
   shells out to the `aws` CLI and to `docker`. Do not copy keys into the
   repo or into `connections.yaml`.

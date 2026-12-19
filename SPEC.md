@@ -200,6 +200,10 @@ Design consequences:
    `examples/targets.yaml`. `goldenpath targets discover` probes this machine
    (OS, arch, RAM, and `nvidia-smi` or `system_profiler` when present) and
    merges that one entry into the user registry. It does not contact other hosts.
+   `goldenpath targets onboard` also reads SSH aliases and cloud profile
+   names, and an optional `--describe` sentence. It prints a table and writes
+   only with `--yes`. A failed probe is stored as unverified. It does not
+   block `init`, and it does not store keys, account ids, or addresses.
 2. **Capability-based placement**: templates declare needs (e.g.
    `needs: [cuda]`, `min_memory_gb: 32`, `model_endpoint: true`); the CLI
    reports when the chosen target cannot satisfy a need the job actually
@@ -233,7 +237,8 @@ Principles:
 2. **Any compute is a target.** Laptop, homelab fleet (Mac Studio, DGX Spark,
    RTX box, Pis), a single VPS, or cloud — same project, same commands.
    Target auto-discovery (`goldenpath targets discover`) probes local
-   hardware and reachable hosts instead of asking users to describe them.
+   hardware. `goldenpath targets onboard` adds SSH aliases, cloud profile
+   names, and an optional sentence, then writes only with `--yes`.
 3. **Flexible UI, CLI-first.** CLI is the core; a local web UI
    (`goldenpath ui`) mirrors it for project creation, target management,
    runs, and cost views. Same API underneath; UI never required.

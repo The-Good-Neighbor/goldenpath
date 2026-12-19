@@ -33,6 +33,10 @@ First public cut. Not published to PyPI.
   MLflow.
 - `targets discover` probes this machine and merges it into `targets.yaml`.
   Other entries are kept. No other host is contacted.
+- `targets onboard` detects this machine, Docker, loopback model ports, SSH
+  aliases, and cloud profile names. `--describe` adds machines from a
+  sentence. Nothing is written until `--yes`. A failed probe is saved
+  unverified and does not block `init`. Keys and addresses are not stored.
 - `ui` serves a local page on 127.0.0.1 to list and create projects, edit
   details, list machines, run, and show a deploy plan. It calls the same
   functions as the CLI. Deploy from the page is a dry run.

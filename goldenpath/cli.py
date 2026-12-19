@@ -13,6 +13,7 @@ from .deploy import run_deploy
 from .defaults import default_owner
 from .policy import PolicyError, discover_policy, enforce_policy
 from .run import run_project
+from .onboard import ask_loopback, loopback_endpoints, onboard
 from .probe import discover_to
 from .targets import TargetError, assess, discover_targets, format_plan, format_registry
 from .ui import serve
@@ -144,7 +145,8 @@ def cmd_doctor(a):
     return code
 
 def cmd_targets(a):
-    if getattr(a, "action", None) == "discover":
+    action = getattr(a, "action", None)
+    if action == "discover":
         try:
             path, target = discover_to(getattr(a, "file", None))
         except TargetError as exc:
@@ -153,6 +155,19 @@ def cmd_targets(a):
         print(f"Wrote {path}")
         print(format_registry({target["name"]: target}))
         return 0
+    if action == "onboard":
+        describe = getattr(a, "describe", "") or ""
+        endpoints = loopback_endpoints()
+        ask = None
+        if endpoints and describe.strip():
+            ask = lambda text: ask_loopback(text, endpoints)
+        return onboard(
+            path=getattr(a, "file", None),
+            describe=describe,
+            yes=bool(getattr(a, "yes", False)),
+            endpoints=endpoints,
+            ask_model=ask,
+        )
     try:
         registry = discover_targets(getattr(a, "file", None))
     except TargetError as exc:
@@ -236,10 +251,14 @@ def main(argv=None):
     d.add_argument("--target",
                    help="check capability fit against this registry name; does not connect")
     d.set_defaults(fn=cmd_doctor)
-    tg = sub.add_parser("targets", help="list compute targets, or discover this machine")
-    tg.add_argument("action", nargs="?", choices=("discover",), default=None,
-                    help="discover probes this machine and merges it into targets.yaml")
-    tg.add_argument("--file", help="targets.yaml to read, or to write when discovering")
+    tg = sub.add_parser("targets", help="list compute targets, discover this machine, or onboard")
+    tg.add_argument("action", nargs="?", choices=("discover", "onboard"), default=None,
+                    help="discover probes this machine; onboard confirms a table before it writes")
+    tg.add_argument("--file", help="targets.yaml to read, or to write when discovering or onboarding")
+    tg.add_argument("--describe", default="",
+                    help="plain-English machines to add. Optional. Keywords win over a local model.")
+    tg.add_argument("--yes", action="store_true",
+                    help="write the onboard table. Without this, onboard writes nothing.")
     tg.set_defaults(fn=cmd_targets)
     r = sub.add_parser("run", help="run the project entrypoint with metadata env vars")
     r.add_argument("path", nargs="?", default=".")
