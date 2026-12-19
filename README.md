@@ -24,6 +24,7 @@ goldenpath validate churn-model
 goldenpath tags churn-model --format all   # aws | mlflow | docker | k8s
 goldenpath doctor churn-model              # Dockerfile, CI env, README vs project.yaml
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
+goldenpath check churn-model               # validate + doctor; non-zero if either fails
 ```
 Omit flags and it prompts. Blank/invalid metadata is rejected — that's the point.
 
@@ -32,6 +33,33 @@ MLflow `tracking.py` that tags every run from `config/project.yaml` and logs
 the git commit, template name, and template version),
 `config/project.yaml` (metadata source of truth), `Dockerfile` (labels from
 metadata), `.github/workflows/ci.yml`, `.gitignore`, smoke test.
+
+## Check metadata in CI
+
+`goldenpath check` runs `validate` and then `doctor`. It exits non-zero if
+either one fails. It does not rewrite files.
+
+GitHub Actions, from a generated project:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: The-Good-Neighbor/goldenpath@main
+  with:
+    path: .
+```
+
+Pin `@main` to a commit SHA once you depend on it. Generated projects already
+include this step in `.github/workflows/ci.yml`.
+
+pre-commit, in a repo whose root is the generated project:
+
+```yaml
+repos:
+  - repo: https://github.com/The-Good-Neighbor/goldenpath
+    rev: main
+    hooks:
+      - id: goldenpath
+```
 
 Templates: `ml-pipeline` · `agent` · `data-pipeline`, loaded from `templates/`
 in this repo. A directory dropped in `templates/` or

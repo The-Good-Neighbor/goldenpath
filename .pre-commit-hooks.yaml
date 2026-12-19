@@ -1,0 +1,6 @@
+- id: goldenpath
+  name: goldenpath validate and doctor
+  description: Fail when project metadata is missing, invalid, or drifted
+  entry: goldenpath check
+  language: python
+  pass_filenames: false

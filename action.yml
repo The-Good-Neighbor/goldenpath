@@ -1,0 +1,25 @@
+name: Validate goldenpath metadata
+description: >
+  Install goldenpath and run validate plus doctor.
+  The job fails if metadata is missing, invalid, or drifted.
+inputs:
+  path:
+    description: Directory that contains config/project.yaml
+    required: false
+    default: "."
+  python-version:
+    description: Python version used to install goldenpath
+    required: false
+    default: "3.12"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install goldenpath
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: Check metadata
+      shell: bash
+      run: goldenpath check "${{ inputs.path }}"

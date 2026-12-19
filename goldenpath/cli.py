@@ -86,6 +86,13 @@ def cmd_doctor(a):
         print(f"OK: {name}")
     return code
 
+def cmd_check(a):
+    """Run validate and doctor. Fail if either fails. Never rewrites files."""
+    a.fix = False
+    validate_code = cmd_validate(a)
+    doctor_code = cmd_doctor(a)
+    return validate_code or doctor_code
+
 def main(argv=None):
     try:
         names = template_names()
@@ -119,6 +126,9 @@ def main(argv=None):
     d.add_argument("--fix", action="store_true",
                    help="rewrite those derived files from project.yaml; never edits project.yaml")
     d.set_defaults(fn=cmd_doctor)
+    c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
+    c.add_argument("path", nargs="?", default=".")
+    c.set_defaults(fn=cmd_check, fix=False)
     a = p.parse_args(argv)
     return a.fn(a)
 
