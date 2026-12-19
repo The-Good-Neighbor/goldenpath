@@ -75,7 +75,7 @@ class TestDeploy(unittest.TestCase):
             valid = _project(d, {**GOOD, "name": "valid-model", "project": "valid"})
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
-                code = main(["deploy", str(valid), "--target", "aws", "--apply"])
+                code = main(["deploy", str(valid), "--target", "gcp", "--apply"])
             self.assertEqual(code, 2)
             self.assertIn("not available", err.getvalue())
             self.assertEqual(calls, [])

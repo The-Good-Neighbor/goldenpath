@@ -4,15 +4,16 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
+  doctor, check, deploy, connect aws, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
   error, add a template, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
 
 # Goldenpath
 
-Help the user run or fix goldenpath. Do not invent cloud deploys, a PyPI
-package, or a hosted control plane. Those are not in this version.
+Help the user run or fix goldenpath. AWS is the one cloud deploy
+(`connect aws`, then `deploy --target aws`, dry-run unless `--apply`).
+Do not invent GCP, Azure, a PyPI package, or a hosted control plane.
 
 `config/project.yaml` is the source of truth. Dockerfile labels, the CI
 `GOLDENPATH_*` env block, and the README metadata block are derived. Read
@@ -28,7 +29,7 @@ python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@
 
 ## What to run
 
-Commands other than `targets` take the project directory, or `config/project.yaml`.
+Commands other than `targets` and `connect` take the project directory, or `config/project.yaml`.
 
 ```bash
 goldenpath init <name> [--owner <handle>] [--project <slug>] \
@@ -41,6 +42,8 @@ goldenpath doctor <project> --fix         # rewrite derived files only
 goldenpath check <project>                # validate, then doctor; no rewrite
 goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
+goldenpath connect aws                    # save a profile or env reference
+goldenpath deploy <project> --target aws  # App Runner dry-run; --apply creates it
 goldenpath targets                        # list the fleet; no connection
 goldenpath targets discover               # probe this machine; merge targets.yaml
 goldenpath ui                             # local page on 127.0.0.1:8765 only
@@ -62,7 +65,8 @@ and writes nothing.
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | both passed | the validate code, otherwise the doctor code. Never rewrites. |
-| `deploy` | dry-run plan, or containers created | 2: bad metadata, unknown target, or no Dockerfile. Docker's own code if `--apply` fails. |
+| `connect aws` | reference saved, one `Next:` line | 2: identity failed, the aws CLI is missing, or the home file is invalid. Nothing is written. |
+| `deploy` | dry-run plan, or the target was created | 2: bad metadata, unknown target, no Dockerfile, or aws is not connected. Docker's own code, or the aws CLI's, if `--apply` fails. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
 | `targets discover` | this machine merged into `targets.yaml` | 2: the destination is not a valid registry. The file is left as it was. |
 | `ui` | prints `Next: open http://127.0.0.1:<port>` and serves that page | 2: the port is already in use. |
@@ -115,10 +119,14 @@ is set.
 | docker | `LABEL goldenpath.owner="adam"` (colon becomes a dot) |
 | k8s | `goldenpath/owner: adam`. The name key is `goldenpath/name`, not `app.kubernetes.io/name`. Characters outside `[A-Za-z0-9_.-]` become `-`, and the value is cut at 63 characters. `adam@example.com` becomes `adam-example.com`. |
 
-Deploy puts every tag from that map on **both** `docker build` and
+Local deploy puts every tag from that map on **both** `docker build` and
 `docker run`. Image: `goldenpath-<project>:<environment>`. Container:
 `goldenpath-<project>-<environment>`. An `agent` template is a detached
 service. `ml-pipeline` and `data-pipeline` are `--rm` jobs.
+
+`deploy --target aws` puts those same tags on the image build and on one
+App Runner service. The default `deploy` is still local Docker. The page's
+deploy action does not take a cloud target.
 
 ## Policy
 
@@ -184,15 +192,22 @@ Match the stderr line, then do that one thing.
   for `GOLDENPATH_POLICY` and for `goldenpath-policy.yaml` in the working
   directory and in the project. Fix metadata or drift, then re-run `check`.
 - **`deploy` printed a plan and `dry-run: no resources will be created`.**
-  That is success. Nothing was built. Re-run with `--apply` to build and
-  start the container. Do not pass `--target aws`, `gcp`, or `azure`. This
-  version only deploys `local-docker`, and any other target exits 2 before
-  Docker is called.
-- **`--apply` failed.** The plan is valid and Docker returned non-zero. A
-  name already in use is the container `goldenpath-<project>-<environment>`.
-  Remove that container, or pick another environment, and run `--apply`
-  again. Do not store or ask for registry or cloud credentials. Auth is
-  whatever the local `docker` CLI already has.
+  That is success. Nothing was built. For local Docker, re-run with
+  `--apply` to build and start the container. For AWS, the plan also shows
+  a URL and `estimated monthly cost`. Re-run with `--target aws --apply`
+  only after `connect aws`. `gcp` and `azure` are not targets.
+- **`error: aws is not connected`.** Run `goldenpath connect aws`. Use an
+  AWS CLI profile (`--profile NAME` after `aws sso login`) or export
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the shell. The key is
+  not copied. The home file stores the profile name, or the word `env`.
+- **`--apply` failed.** For local Docker, the plan is valid and Docker
+  returned non-zero. A name already in use is the container
+  `goldenpath-<project>-<environment>`. Remove that container, or pick
+  another environment, and run `--apply` again. For AWS, `--apply` also
+  needs an App Runner access role:
+  `goldenpath connect aws --access-role arn:aws:iam::ACCOUNT:role/NAME`.
+  Do not put the key in the project. Auth is the AWS CLI profile or the
+  environment.
 - **MLflow refuses `file:./mlruns`.** Generated `tracking.py` sets
   `MLFLOW_ALLOW_FILE_STORE=true` when that variable is unset, then uses
   `MLFLOW_TRACKING_URI` or `file:./mlruns`. A separate MLflow command needs
@@ -210,7 +225,9 @@ Match the stderr line, then do that one thing.
 - Do not put secrets, employer code, or real account ids in examples,
   templates, or commits. The public examples are `adam`, `CC-1042`, and
   `churn-model`.
-- Do not add a cloud SDK. Deploy shells out to `docker`.
+- Do not add a cloud SDK. Local deploy shells out to `docker`. AWS deploy
+  shells out to the `aws` CLI and to `docker`. Do not copy keys into the
+  repo or into `connections.yaml`.
 - Do not publish the package, open a PyPI account, or create a release
   unless the user explicitly says to.
 - Do not treat `docs/control-plane-design.md` as behavior. It is a design

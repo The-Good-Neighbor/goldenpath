@@ -41,8 +41,9 @@ cost and ownership data is clean from day one.
 4. `goldenpath tags [path] --format aws|mlflow|docker|k8s|all` — print the
    propagated tags in each dialect.
 
-Out of scope for v0.1: actual cloud provisioning/deploy, hosted anything,
-template marketplace, drift detection. Those are roadmap/control-plane items.
+Out of scope for the first cut: a hosted control plane and a template
+marketplace. Drift detection, local Docker deploy, and a dry-run AWS App
+Runner deploy shipped as later tickets. GCP and Azure are not connected.
 
 ## Metadata schema
 Single source of truth: `config/project.yaml` in each generated project.
@@ -90,8 +91,12 @@ goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
 goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 goldenpath check [path]        # validate, then doctor; non-zero if either fails
-goldenpath deploy [path] [--target local-docker] [--apply]
-                           # dry-run unless --apply; builds and runs the container
+goldenpath connect aws [--profile NAME] [--region REGION] [--access-role ARN]
+                           # saves a profile name or the word env outside the project
+                           # and checks identity with a read-only call
+goldenpath deploy [path] [--target local-docker|aws] [--apply]
+                           # dry-run unless --apply. local-docker builds and runs.
+                           # aws plans one App Runner service, a URL, and a monthly estimate.
 goldenpath targets [--file path]       # list the registry; default is examples/targets.yaml
 goldenpath targets discover [--file path]
                            # probe this machine and merge it into targets.yaml
@@ -235,6 +240,13 @@ Principles:
 
 Roadmap impact: UI and `connect`/`deploy` move up — they are the product,
 not polish. Ticket order in GROK_PROMPTS.md gets a corresponding addendum.
+
+AWS is the first provider implemented. `goldenpath connect aws` stores a
+profile name or the word `env` in `~/.config/goldenpath/connections.yaml`
+and checks identity with `aws sts get-caller-identity`. It does not copy
+the key and it does not write into the project. `goldenpath deploy --target aws`
+is a dry-run unless `--apply`. The plan tags one App Runner service and
+prints a URL and a monthly estimate. GCP and Azure are not connected.
 
 ## Addendum 3 (2026-12-19): modular composition — recipes, modules, environment profiles
 

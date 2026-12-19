@@ -37,6 +37,11 @@ example run when it is. Recording this machine is optional and not required
 for that first run: `goldenpath targets discover`. A local page for the same
 commands is also optional: `goldenpath ui` serves only this computer at
 `http://127.0.0.1:8765`. It is not required, and it does not deploy to the cloud.
+Connecting AWS is also optional and not required for that first run.
+`goldenpath connect aws` checks the AWS CLI profile or environment you already
+have and saves only that reference. It does not copy the key into the project.
+`goldenpath deploy --target aws` then prints a plan, a service URL, and a
+monthly estimate. Nothing is created until you add `--apply`.
 
 Set the metadata yourself when you want to:
 
@@ -49,6 +54,8 @@ goldenpath doctor churn-model              # Dockerfile, CI env, README vs proje
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails
 goldenpath deploy churn-model               # local Docker dry-run; add --apply to run it
+goldenpath connect aws                     # optional; saves a profile or env reference
+goldenpath deploy churn-model --target aws # optional dry-run; add --apply to create
 goldenpath targets                         # example fleet, or your targets.yaml
 goldenpath doctor churn-model --target rtx4070
 ```
@@ -106,7 +113,9 @@ data binding aimed at the 4070 is a port: the plan syncs the binding and
 records that the GPU stays idle. A model endpoint whose `weights_gb` is
 larger than the target GPU does not start, and the message names both sizes.
 `goldenpath doctor <project> --target <name>` prints that plan. It does not
-connect to the machine or copy the data. Remote deploy is not in this version.
+connect to the machine or copy the data. SSH to a homelab machine is not in
+this version. AWS is separate: `goldenpath connect aws`, then
+`goldenpath deploy --target aws`.
 
 When `compute_target` is set, `goldenpath tags` adds `goldenpath:compute-target`
 to the AWS, MLflow, Docker, and Kubernetes output.

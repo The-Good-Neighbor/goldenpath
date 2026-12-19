@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 import yaml
+from .aws import AwsCli, CloudError, format_monthly_cost, local_image, service_name
+from .connect import ConnectError, load_aws
 from .schema import TEMPLATES, validate_metadata
 from .tags import tag_map
 from .templates import TemplateError, template_names
@@ -66,7 +68,54 @@ def _docker(argv):
     completed = subprocess.run(argv)
     return completed.returncode
 
-def run_deploy(path, target=TARGET, apply=False, runner=None):
+def format_aws_plan(meta, project_dir, conn):
+    image = local_image(meta)
+    service = service_name(meta["project"], meta["environment"])
+    _image, _container, build, _run = commands(meta, project_dir)
+    lines = [
+        "target: aws",
+        f"account: {conn['account']}",
+        f"region: {conn['region']}",
+        f"service: apprunner {service}",
+        f"resource: image {image}",
+    ]
+    for key, value in tag_map(meta).items():
+        lines.append(f"  tag: {key}={value}")
+    lines.append(f"resource: service {service}")
+    lines.append(f"  image: {image}")
+    for key, value in tag_map(meta).items():
+        lines.append(f"  tag: {key}={value}")
+    lines.append(f"url: https://<assigned>.{conn['region']}.awsapprunner.com")
+    lines.append(
+        f"estimated monthly cost: {format_monthly_cost()} "
+        "(1 vCPU, 2 GB, active 8 hours a day; us-east-1 list price, not a quote)"
+    )
+    if conn.get("access_role"):
+        lines.append("access role: saved")
+    else:
+        lines.append("access role: not saved (required for --apply)")
+    lines.append("note: the service expects the container to listen on port 8080.")
+    lines.append("command: " + shlex.join(build))
+    return "\n".join(lines)
+
+
+def aws_spec(meta, conn):
+    return {
+        "image": local_image(meta),
+        "repository": f"goldenpath-{meta['project']}",
+        "tag": str(meta["environment"]),
+        "service": service_name(meta["project"], meta["environment"]),
+        "tags": tag_map(meta),
+        "region": conn["region"],
+        "account": str(conn["account"]),
+        "access_role": conn.get("access_role") or "",
+        "port": "8080",
+        "vcpu": "1 vCPU",
+        "memory": "2 GB",
+    }
+
+
+def run_deploy(path, target=TARGET, apply=False, runner=None, cloud=None):
     root, yaml_path = _locate(path)
     if not yaml_path.is_file():
         print(f"error: {yaml_path} not found", file=sys.stderr)
@@ -82,13 +131,19 @@ def run_deploy(path, target=TARGET, apply=False, runner=None):
         for item in errors:
             print(f"  - {item}", file=sys.stderr)
         return 2
-    if target != TARGET:
-        print(f"error: target {target!r} is not available; this version deploys {TARGET} only",
+    if target not in (TARGET, "aws"):
+        print(f"error: target {target!r} is not available; this version deploys local-docker and aws",
               file=sys.stderr)
         return 2
     if not (root / "Dockerfile").is_file():
         print(f"error: {root / 'Dockerfile'} not found", file=sys.stderr)
         return 2
+    if target == "aws":
+        return _deploy_aws(root, meta, apply, runner, cloud)
+    return _deploy_local(root, meta, apply, runner)
+
+
+def _deploy_local(root, meta, apply, runner):
     plan = format_plan(meta, root)
     if not apply:
         print(plan)
@@ -103,4 +158,50 @@ def run_deploy(path, target=TARGET, apply=False, runner=None):
             print(f"error: command failed ({code}): {shlex.join(argv)}", file=sys.stderr)
             return code or 1
     print(f"applied: {TARGET}")
+    return 0
+
+
+def _deploy_aws(root, meta, apply, runner, cloud):
+    try:
+        conn = load_aws()
+    except ConnectError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if not conn or not conn.get("account") or not conn.get("region"):
+        print("error: aws is not connected", file=sys.stderr)
+        print("Next: goldenpath connect aws", file=sys.stderr)
+        return 2
+    plan = format_aws_plan(meta, root, conn)
+    print(plan)
+    if not apply:
+        print("dry-run: no resources will be created")
+        if conn.get("access_role"):
+            print(f"Next: goldenpath deploy {shlex.quote(str(root))} --target aws --apply")
+        else:
+            print("Next: goldenpath connect aws --access-role <arn>")
+        return 0
+    if not (conn.get("access_role") or "").strip():
+        print("error: an App Runner access role is not saved", file=sys.stderr)
+        print("Next: goldenpath connect aws --access-role <arn>", file=sys.stderr)
+        return 2
+    run = runner or _docker
+    _image, _container, build, _start = commands(meta, root)
+    code = run(build)
+    if code != 0:
+        print(f"error: command failed ({code}): {shlex.join(build)}", file=sys.stderr)
+        return code or 1
+    client = cloud or AwsCli(profile=conn.get("profile"), region=conn["region"])
+    try:
+        result = client.deploy(aws_spec(meta, conn))
+    except CloudError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    url = result.get("url") or ""
+    print(f"url: {url or 'pending'}")
+    print(f"estimated monthly cost: {format_monthly_cost()}")
+    print("applied: aws")
+    if url:
+        print(f"Next: open {url}")
+    else:
+        print("Next: goldenpath deploy --target aws --apply")
     return 0

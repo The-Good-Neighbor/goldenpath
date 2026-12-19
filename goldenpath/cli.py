@@ -6,6 +6,7 @@ from .generate import generate
 from .tags import format_tags
 from .templates import TemplateError, template_names
 from .doctor import doctor
+from .connect import connect_aws
 from .deploy import run_deploy
 from .defaults import default_owner
 from .policy import PolicyError, discover_policy, enforce_policy
@@ -159,6 +160,9 @@ def cmd_deploy(a):
         return 2
     return run_deploy(a.path, target=a.target, apply=a.apply)
 
+def cmd_connect(a):
+    return connect_aws(profile=a.profile, region=a.region, access_role=a.access_role)
+
 def cmd_check(a):
     """Run validate and doctor. Fail if either fails. Never rewrites files."""
     a.fix = False
@@ -223,14 +227,21 @@ def main(argv=None):
     c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
     c.add_argument("path", nargs="?", default=".")
     c.set_defaults(fn=cmd_check, fix=False)
-    dep = sub.add_parser("deploy", help="build and run the project on local Docker")
+    conn = sub.add_parser("connect", help="save a cloud credential reference and check identity")
+    conn_sub = conn.add_subparsers(dest="provider", required=True)
+    aws_p = conn_sub.add_parser("aws", help="check AWS with a read-only identity call")
+    aws_p.add_argument("--profile", help="AWS CLI profile name. The key stays in that profile.")
+    aws_p.add_argument("--region", help="default: AWS_REGION, else us-east-1")
+    aws_p.add_argument("--access-role", help="App Runner ECR access role ARN. Required only to apply.")
+    aws_p.set_defaults(fn=cmd_connect)
+    dep = sub.add_parser("deploy", help="deploy the project. Default target is local Docker.")
     dep.add_argument("path", nargs="?", default=".")
     dep.add_argument("--target", default="local-docker",
-                     help="deploy target (this version: local-docker)")
+                     help="local-docker (default) or aws")
     dep.add_argument("--dry-run", action="store_true",
                      help="print the plan only (this is the default)")
     dep.add_argument("--apply", action="store_true",
-                     help="build the image and start the container")
+                     help="local-docker: build and run. aws: one App Runner service.")
     dep.set_defaults(fn=cmd_deploy)
     a = p.parse_args(argv)
     return a.fn(a)

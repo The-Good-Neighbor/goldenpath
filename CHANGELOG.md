@@ -32,3 +32,9 @@ First public cut. Not published to PyPI.
 - `ui` serves a local page on 127.0.0.1 to list and create projects, edit
   details, list machines, run, and show a deploy plan. It calls the same
   functions as the CLI. Deploy from the page is a dry run.
+- `connect aws` checks identity with a read-only call and saves a profile
+  name, or the word `env`, under the home config. The key is not copied.
+- `deploy --target aws` prints a dry-run plan for one App Runner service,
+  including every tag, a URL, and a monthly estimate. `--apply` builds the
+  image and asks AWS to create that service. The default target is still
+  local Docker.
