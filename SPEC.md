@@ -82,6 +82,7 @@ goldenpath init <name> --owner <h> --cost-center <cc> --environment <env>
                        [--description <d>] [--output <dir>] [--force]
 goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
 goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
+goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 ```
 Missing required values are prompted for interactively; non-interactive runs
 fail loudly instead of guessing.

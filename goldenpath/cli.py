@@ -5,6 +5,7 @@ from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
 from .generate import generate
 from .tags import format_tags
 from .templates import TemplateError, template_names
+from .doctor import doctor
 
 def _prompt(label, choices=None):
     suffix = f" [{'/'.join(choices)}]" if choices else ""
@@ -73,6 +74,18 @@ def cmd_tags(a):
         print(format_tags(meta, fmt))
     return 0
 
+def cmd_doctor(a):
+    code, drift, errors, fixed, name = doctor(a.path, fix=a.fix)
+    for line in errors:
+        print(line, file=sys.stderr)
+    for line in drift:
+        print(line)
+    for rel in fixed:
+        print(f"fixed {rel}")
+    if code == 0 and name:
+        print(f"OK: {name}")
+    return code
+
 def main(argv=None):
     try:
         names = template_names()
@@ -101,6 +114,11 @@ def main(argv=None):
     t.add_argument("path", nargs="?", default=".")
     t.add_argument("--format", choices=["aws","mlflow","docker","k8s","all"], default="all")
     t.set_defaults(fn=cmd_tags)
+    d = sub.add_parser("doctor", help="check Dockerfile, CI env, and README against project.yaml")
+    d.add_argument("path", nargs="?", default=".")
+    d.add_argument("--fix", action="store_true",
+                   help="rewrite those derived files from project.yaml; never edits project.yaml")
+    d.set_defaults(fn=cmd_doctor)
     a = p.parse_args(argv)
     return a.fn(a)
 

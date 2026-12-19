@@ -22,6 +22,8 @@ goldenpath init churn-model --owner adam --cost-center CC-1042 \
     --environment dev --template ml-pipeline
 goldenpath validate churn-model
 goldenpath tags churn-model --format all   # aws | mlflow | docker | k8s
+goldenpath doctor churn-model              # Dockerfile, CI env, README vs project.yaml
+goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 ```
 Omit flags and it prompts. Blank/invalid metadata is rejected — that's the point.
 
