@@ -4,7 +4,7 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, connect aws, compose, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
+  doctor, check, deploy, connect aws, compose, upgrade, run, list targets, discover this machine, or open the local UI for a goldenpath project, fix a policy or metadata
   error, add a template, check a composition of pinned modules, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
@@ -29,7 +29,7 @@ python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@
 
 ## What to run
 
-Commands other than `targets`, `connect`, and `compose` take the project directory, or `config/project.yaml`. `compose` takes a `goldenpath.yaml` path, or a directory that contains that file.
+Commands other than `targets`, `connect`, `compose`, and `upgrade` take the project directory, or `config/project.yaml`. `compose` and `upgrade` take a `goldenpath.yaml` path, or a directory that contains that file.
 
 ```bash
 goldenpath init <name> [--owner <handle>] [--project <slug>] \
@@ -45,6 +45,10 @@ goldenpath deploy <project> --apply       # docker build, then docker run
 goldenpath connect aws                    # save a profile or env reference
 goldenpath deploy <project> --target aws  # App Runner dry-run; --apply creates it
 goldenpath compose [goldenpath.yaml]      # check pins; writes nothing
+goldenpath compose [goldenpath.yaml] --write
+                                          # thin root and CI; does not apply
+goldenpath upgrade --check [goldenpath.yaml]
+                                          # pin bumps; changes nothing
 goldenpath targets                        # list the fleet; no connection
 goldenpath targets discover               # probe this machine; merge targets.yaml
 goldenpath ui                             # local page on 127.0.0.1:8765 only
@@ -57,7 +61,8 @@ Omitted init flags default to owner from `git config --global user.email`
 environment `dev`, and template `agent`. A git name with spaces is skipped.
 Init prints one `Next:` line. There is no prompt. An explicit blank exits 2
 and writes nothing. `init` does not write `goldenpath.yaml`. A composition
-is optional. `compose` checks it and does not generate infrastructure.
+is optional. `compose` checks it and writes nothing. `compose --write`
+writes a thin root and does not apply. `upgrade --check` only reports bumps.
 
 | Command | 0 | non-zero |
 | --- | --- | --- |
@@ -67,7 +72,9 @@ is optional. `compose` checks it and does not generate infrastructure.
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | both passed | the validate code, otherwise the doctor code. Never rewrites. |
-| `compose` | pins, inputs, and profiles ok. One `Next:` line. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
+| `compose` | pins, inputs, and profiles ok. Writes nothing. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
+| `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
+| `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
 | `connect aws` | reference saved, one `Next:` line | 2: identity failed, the aws CLI is missing, or the home file is invalid. Nothing is written. |
 | `deploy` | dry-run plan, or the target was created | 2: bad metadata, unknown target, no Dockerfile, or aws is not connected. Docker's own code, or the aws CLI's, if `--apply` fails. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
@@ -197,9 +204,16 @@ Match the stderr line, then do that one thing.
   check again.
 - **`error: composition is invalid:`.** Read the bullet. A version must be
   `N.N.N`, a required input is missing, metadata is incomplete, or a module
-  `requires` another module that is not listed. `goldenpath compose` does
-  not generate Terraform and does not deploy. The first `init` / `run` does
-  not need `goldenpath.yaml`. Exit 2 means the file is missing or not YAML.
+  `requires` another module that is not listed. `goldenpath compose` without
+  `--write` does not generate Terraform and does not deploy. The first
+  `init` / `run` does not need `goldenpath.yaml`. Exit 2 means the file is
+  missing or not YAML.
+- **`compose --write` printed `applied: no`.** That is success. `infra/main.tf`
+  references module versions and tags. It does not contain module bodies.
+  Nothing was applied. Do not run Terraform from this command.
+- **`upgrade check: read-only`.** A line `name old -> new` is a bump. The
+  composition file was not edited. There is no apply. Change the pin by
+  hand, then `compose` again. `no bumps` means the pins match the modules.
 - **`check` failed.** It prints both results and writes nothing. It also
   enforces a discovered policy even though it has no `--policy` flag. Look
   for `GOLDENPATH_POLICY` and for `goldenpath-policy.yaml` in the working
@@ -241,8 +255,9 @@ Match the stderr line, then do that one thing.
 - Do not add a cloud SDK. Local deploy shells out to `docker`. AWS deploy
   shells out to the `aws` CLI and to `docker`. Do not copy keys into the
   repo or into `connections.yaml`.
-- Do not treat `compose` as a deploy. It checks the composition and writes
-  nothing. It does not generate Terraform.
+- Do not treat `compose` or `upgrade` as a deploy. `compose` checks pins.
+  `compose --write` writes a thin root and does not apply it. `upgrade
+  --check` does not edit pins. Do not add an apply flag to upgrade.
 - Do not publish the package, open a PyPI account, or create a release
   unless the user explicitly says to.
 - Do not treat `docs/control-plane-design.md` as behavior. It is a design

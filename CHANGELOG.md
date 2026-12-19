@@ -46,3 +46,8 @@ First public cut. Not published to PyPI.
   metadata, and environment profiles. It does not generate infrastructure.
   The first run does not need the file. Example modules are `ci-pipeline`
   and `container-service`. The example recipe is `agent-service`.
+- `compose --write` writes `infra/main.tf` referencing pinned module
+  versions and metadata tags. With the CI module it also writes a workflow.
+  Module bodies are not copied. Nothing is applied.
+- `upgrade --check` prints module pin bumps as a diff summary. It does not
+  edit pins, write a root, or apply.

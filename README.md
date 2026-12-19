@@ -44,8 +44,12 @@ have and saves only that reference. It does not copy the key into the project.
 monthly estimate. Nothing is created until you add `--apply`.
 A composition file is also optional and not required for that first run.
 `goldenpath compose examples/goldenpath.yaml` checks pinned modules,
-required inputs, and environment profiles. It writes nothing and does not
-generate infrastructure.
+required inputs, and environment profiles. It writes nothing.
+`goldenpath compose --write` adds a thin Terraform root that references
+those pins and, when the CI module is included, a workflow. It does not
+copy module bodies and it does not apply. `goldenpath upgrade --check`
+reports a newer module version and changes nothing. None of this is
+required for the first run.
 
 Set the metadata yourself when you want to:
 
@@ -61,6 +65,8 @@ goldenpath deploy churn-model               # local Docker dry-run; add --apply 
 goldenpath connect aws                     # optional; saves a profile or env reference
 goldenpath deploy churn-model --target aws # optional dry-run; add --apply to create
 goldenpath compose examples/goldenpath.yaml # optional; checks pins, writes nothing
+goldenpath compose examples/goldenpath.yaml --write # optional thin root; does not apply
+goldenpath upgrade --check examples/goldenpath.yaml # optional; reports bumps, changes nothing
 goldenpath targets                         # example fleet, or your targets.yaml
 goldenpath doctor churn-model --target rtx4070
 ```

@@ -7,6 +7,7 @@ from .tags import format_tags
 from .templates import TemplateError, template_names
 from .doctor import doctor
 from .compose import run_compose
+from .infra import upgrade_check, write_composition
 from .connect import connect_aws
 from .deploy import run_deploy
 from .defaults import default_owner
@@ -183,7 +184,15 @@ def cmd_check(a):
     return validate_code or doctor_code
 
 def cmd_compose(a):
+    if a.write:
+        return write_composition(a.path)
     return run_compose(a.path)
+
+def cmd_upgrade(a):
+    if not a.check:
+        print("error: upgrade only checks. Pass --check. It does not apply.", file=sys.stderr)
+        return 2
+    return upgrade_check(a.path)
 
 def main(argv=None):
     try:
@@ -245,7 +254,15 @@ def main(argv=None):
     comp = sub.add_parser("compose", help="check a composition of pinned modules")
     comp.add_argument("path", nargs="?", default="goldenpath.yaml",
                       help="goldenpath.yaml, or a directory that contains it")
+    comp.add_argument("--write", action="store_true",
+                      help="write a thin root and CI. Does not apply or copy module bodies.")
     comp.set_defaults(fn=cmd_compose)
+    up = sub.add_parser("upgrade", help="report pinned module bumps. Never applies.")
+    up.add_argument("path", nargs="?", default="goldenpath.yaml",
+                    help="goldenpath.yaml, or a directory that contains it")
+    up.add_argument("--check", action="store_true",
+                    help="read-only. Prints bumps and changes nothing.")
+    up.set_defaults(fn=cmd_upgrade)
     conn = sub.add_parser("connect", help="save a cloud credential reference and check identity")
     conn_sub = conn.add_subparsers(dest="provider", required=True)
     aws_p = conn_sub.add_parser("aws", help="check AWS with a read-only identity call")

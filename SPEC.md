@@ -104,6 +104,11 @@ goldenpath doctor [path] --target <name>
                            # fit check and port plan; does not connect or copy
 goldenpath compose [path]      # check goldenpath.yaml. Writes nothing.
                            # exit 0 valid, 1 invalid, 2 missing or not YAML
+goldenpath compose [path] --write
+                           # thin root infra/main.tf plus CI when the ci
+                           # module is selected. Does not apply or copy bodies.
+goldenpath upgrade --check [path]
+                           # read-only pin bump report. Never edits or applies.
 ```
 Omitted init fields use those defaults. There is no prompt. An explicit blank
 or invalid value is rejected and nothing is written. `goldenpath run` executes
@@ -289,8 +294,15 @@ environment profiles. It does not generate Terraform and it does not
 deploy. A project does not need this file for `init` or `run`.
 Fixtures: modules `ci-pipeline` and `container-service`, recipe
 `agent-service`, example `examples/goldenpath.yaml`. The manifest `engine`
-field defaults to `terraform`. No other engine is accepted. Generating the
-thin root is a later step.
+field defaults to `terraform`. No other engine is accepted.
+`goldenpath compose --write` writes `infra/main.tf`. Each module is a
+`source` and a `version` pin, plus the ownership tags. The file does not
+contain module bodies, provider blocks, or resource blocks. When the
+composition includes a module with capability `ci`, it also writes
+`.github/workflows/ci.yml` with the metadata env. `goldenpath upgrade
+--check` prints a diff when a module manifest is not the pin. Neither
+command runs Terraform or changes a cloud resource. A project still does
+not need `goldenpath.yaml` for `init` or `run`.
 
 ## Addendum 4 (2026-12-19): porting a job
 

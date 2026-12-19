@@ -28,33 +28,51 @@ def shipped_recipes_root():
     return Path(__file__).resolve().parents[1] / "recipes"
 
 
-def run_compose(path, modules_root=None, recipes_root=None):
-    """Exit 0 when goldenpath.yaml is valid, 1 when it is not, 2 when unread."""
+def read_composition(path, modules_root=None, recipes_root=None):
+    """Return file, data, errors, selected, code. code is 0, 1, or 2."""
     file = _locate(path)
     if not file.is_file():
-        print(f"error: {file} not found", file=sys.stderr)
-        return 2
+        return file, None, [], [], 2
     try:
         data = yaml.safe_load(file.read_text())
     except yaml.YAMLError as exc:
-        print(f"error: {file} is not valid YAML: {exc}", file=sys.stderr)
-        return 2
+        return file, None, [str(exc)], [], 2
     if not isinstance(data, dict):
-        print("error: composition must be a mapping", file=sys.stderr)
-        return 1
+        return file, data, ["composition must be a mapping"], [], 1
     errors, selected = validate_composition(
         data,
         composition_dir=file.parent,
         modules_root=modules_root,
         recipes_root=recipes_root,
     )
+    return file, data, errors, selected, (1 if errors else 0)
+
+
+def run_compose(path, modules_root=None, recipes_root=None):
+    """Exit 0 when goldenpath.yaml is valid, 1 when it is not, 2 when unread."""
+    file, data, errors, selected, code = read_composition(
+        path, modules_root=modules_root, recipes_root=recipes_root,
+    )
+    if not file.is_file():
+        print(f"error: {file} not found", file=sys.stderr)
+        return 2
+    if code == 2:
+        print(f"error: {file} is not valid YAML: {errors[0]}", file=sys.stderr)
+        return 2
+    if not isinstance(data, dict):
+        print("error: composition must be a mapping", file=sys.stderr)
+        return 1
     if errors:
-        print("error: composition is invalid:", file=sys.stderr)
-        for item in errors:
-            print(f"  - {item}", file=sys.stderr)
+        _print_invalid(errors)
         return 1
     print(_format_ok(data, selected))
     return 0
+
+
+def _print_invalid(errors):
+    print("error: composition is invalid:", file=sys.stderr)
+    for item in errors:
+        print(f"  - {item}", file=sys.stderr)
 
 
 def validate_composition(data, composition_dir=".", modules_root=None, recipes_root=None):
@@ -199,6 +217,7 @@ def _module_entry(entry, roots, composition_dir):
         errors.append(
             f"{name} is pinned to {entry['version']} but the module is {loaded['version']}"
         )
+    loaded["pin"] = entry.get("version") if isinstance(entry.get("version"), str) else ""
     provided = entry.get("inputs", {})
     if provided is None:
         provided = {}
@@ -447,4 +466,5 @@ def _format_ok(data, selected):
         lines.append(f"  {module['name']} {module['version']}")
     lines.append("profiles: " + ", ".join(data.get("profiles") or ()))
     lines.append("Next: pins are in this file. Infra is not generated yet.")
+    lines.append("Next: goldenpath compose --write  # thin root only. It does not apply.")
     return "\n".join(lines)
