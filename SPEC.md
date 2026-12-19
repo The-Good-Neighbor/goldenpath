@@ -1,0 +1,259 @@
+# goldenpath — Product Spec (v0.1, 2026-12-19)
+
+> Working name **goldenpath** is a placeholder. Clean-room project: generic
+> platform-engineering concepts only; no employer-internal code, schemas, or naming.
+
+## Problem
+ML/agent projects start ad hoc. Nobody tags resources (owner, project, cost
+center) consistently unless forced, so months later finance/platform teams
+cannot answer "what does this project cost, and who owns it?" Cost tools
+downstream (CloudZero, Kubecost, Vantage, cloud-native cost explorers) are
+only as good as the tags they ingest — and tags are usually an afterthought.
+
+## The gap
+The pieces exist; the combination doesn't:
+- **Kedro / Cookiecutter Data Science** — project structure/templates. No
+  required ownership/cost metadata, no tag propagation.
+- **ZenML / MLflow** — pipeline orchestration, experiment tracking, registry.
+  They record runs; they don't standardize how projects are launched or owned.
+- **Backstage** — golden-path scaffolder + software catalog with owners.
+  Powerful, but a heavy TypeScript platform a team must staff; overkill for
+  ML/agent teams who just want a paved path.
+- **CloudZero / Kubecost / Vantage** — cost allocation *after* resources
+  exist. They suffer when tagging is messy or missing.
+
+**goldenpath** is the lightweight, opinionated launcher upstream of all of
+them: one command creates an ML/agent/data project with *required* metadata,
+and that metadata is propagated into every system the project touches, so
+cost and ownership data is clean from day one.
+
+## MVP scope (v0.1, built)
+1. `goldenpath init <name>` — scaffold from one of three templates
+   (`ml-pipeline`, `agent`, `data-pipeline`), prompting/flagging for required
+   metadata and rejecting blanks/invalid values.
+2. Generated project: README, `pyproject.toml`, src layout,
+   `config/project.yaml` (single source of truth for metadata), MLflow
+   tracking stub that tags every run from that file, Dockerfile with labels
+   from metadata, GitHub Actions CI with metadata as env vars, `.gitignore`,
+   smoke test.
+3. `goldenpath validate [path]` — check `config/project.yaml` against schema.
+4. `goldenpath tags [path] --format aws|mlflow|docker|k8s|all` — print the
+   propagated tags in each dialect.
+
+Out of scope for v0.1: actual cloud provisioning/deploy, hosted anything,
+template marketplace, drift detection. Those are roadmap/control-plane items.
+
+## Metadata schema
+Single source of truth: `config/project.yaml` in each generated project.
+
+| Field | Required | Rules |
+|---|---|---|
+| `name` | yes | lowercase slug `a-z0-9-_`, 2–63 chars |
+| `owner` | yes | handle or email, no spaces |
+| `project` | yes | lowercase slug (defaults to `name`) |
+| `cost_center` | yes | alphanumeric + `._-`, no spaces |
+| `environment` | yes | one of `sandbox dev test staging prod` |
+| `template` | yes | one of `ml-pipeline agent data-pipeline` |
+| `description` | no | free text |
+| `team` | no (planned) | slug; reserved for control-plane grouping |
+
+Validation rejects blanks and invalid values at scaffold time — the whole
+point is that unowned/untagged projects cannot be created through the tool.
+
+## Tag propagation design
+One metadata record → many dialects, all derived, never hand-edited:
+
+| System | Format | Example |
+|---|---|---|
+| AWS/Azure/GCP tags | `goldenpath:<field>` keys | `goldenpath:cost-center=CC-1042` |
+| MLflow run tags | same keys on every run | set in generated `tracking.py` |
+| Docker/OCI labels | `goldenpath.<field>` | `LABEL goldenpath.owner="adam"` |
+| Kubernetes labels | `goldenpath/<field>`, values sanitized to ≤63 chars | `goldenpath/environment: dev` |
+| CI env vars | `GOLDENPATH_<FIELD>` | in generated workflow |
+
+Canonical keys: `name, project, owner, cost-center, environment, template,
+managed-by=goldenpath`. Downstream cost tools group by `cost-center` /
+`project`; ownership questions resolve via `owner`.
+
+## CLI commands
+```
+goldenpath init <name> --owner <h> --cost-center <cc> --environment <env>
+                       [--project <p>] [--template ml-pipeline|agent|data-pipeline]
+                       [--description <d>] [--output <dir>] [--force]
+goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
+goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
+```
+Missing required values are prompted for interactively; non-interactive runs
+fail loudly instead of guessing.
+
+## Template format
+v0.1 templates are embedded in `goldenpath/generate.py` (one entry-point
+variant per template type; shared tracking/Docker/CI). Planned v0.2: external
+templates as directories with a `template.yaml` manifest (variables, files,
+post-create hooks) so teams/contributors can ship their own golden paths
+without forking the CLI — this is also the community-contribution surface.
+
+## Open-core split
+- **Free, Apache-2.0:** CLI, templates, schema, validators, tag propagation,
+  local generation. Adoption engine; also the author's daily tool.
+- **Paid hosted control plane (later):** org-wide project registry, policy
+  enforcement (block deploys missing required tags), SSO/RBAC, audit log,
+  template versioning + drift detection across repos, cost-dashboard
+  integrations (CloudZero/AWS Cost Explorer), approval workflows.
+
+## Business model sketch
+Platform-team pricing, not per-seat: base fee + per active project/agent, or
+tiers by cloud spend under management. Reference points: FinOps tools
+downstream already command real money (enterprise cost platforms start in the
+tens of thousands/yr; Kubernetes cost tools ~hundreds/mo). goldenpath sells
+"your cost/ownership data is clean from day one" upstream of them. A services
+wedge (paid golden-path implementation) is the likely first revenue.
+Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
+
+## Roadmap
+1. **MVP (done, v0.1):** local CLI, 3 templates, schema, tags, tests.
+2. **Harden:** external template format, `goldenpath deploy` stubs per cloud,
+   pre-commit/CI validation action, docs site.
+3. **Publish:** rename if needed, GitHub repo, PyPI, launch post; target
+   5–10 teams using it.
+4. **Team adoption:** org template packs, policy packs, integrations
+   (MLflow server, Backstage catalog export, CloudZero dimensions).
+5. **Control plane:** hosted registry/policy/audit — the paid tier.
+
+## Open questions for the owner
+1. **Name:** keep "goldenpath" or pick something ownable/trademarkable?
+2. **First template priority:** which of ml-pipeline / agent / data-pipeline
+   gets depth first (it's the demo and the daily driver)?
+3. **First cloud target** for `deploy`: AWS, GCP, Azure, or local/Docker only?
+4. MLflow: local file store default vs assume a shared tracking server?
+5. Publish under personal GitHub or a new org (affects future open-core)?
+
+## Definition of done (v0.1)
+CLI installs/runs locally, init/validate/tags work end-to-end, invalid
+metadata is rejected, tests pass. Verified 2026-12-19 (see README).
+
+## Addendum (2026-12-19): homelab compute targets
+
+The first user runs a heterogeneous home lab, and the architecture must treat
+"deploy target" as a first-class, pluggable concept — not cloud-only:
+
+- **Mac Studio M1** (2TB, 64GB unified memory): primary dev/build host; Grok
+  build + Hermes agent run here.
+- **DGX Spark**: LLM inference host (Qwen 27B-class model); agent workflows
+  call it as a model endpoint.
+- **Windows RTX 4070 machine**: CUDA training / GPU tests.
+- **Mac mini**: always-on backend services.
+- **2x Raspberry Pi**: one runs daily n8n-style workflows, some with AI-agent
+  steps that ping the DGX Spark; the other is spare/edge.
+
+Design consequences:
+1. **Target registry** (`targets.yaml`, user-level, not per-project): named
+   targets with type (`local-mac`, `dgx`, `windows-gpu`, `pi`, `cloud-aws`, ...),
+   host/endpoint, capabilities (gpu, unified_memory_gb, arch), and labels.
+   Projects declare `compute_target` + required capabilities in
+   `config/project.yaml`; `goldenpath deploy` resolves and validates fit.
+2. **Capability-based placement**: templates declare needs (e.g.
+   `needs: [cuda]`, `min_memory_gb: 32`, `model_endpoint: true`); the CLI
+   refuses or warns when the chosen target cannot satisfy them — same
+   validation philosophy as metadata tags.
+3. **Model endpoints as resources**: LLM endpoints (DGX Spark today, cloud
+   APIs tomorrow) get the same metadata/tags as any resource, so agent cost
+   and usage attribute to project/owner/cost_center. Local inference cost is
+   tracked as compute-hours/power estimate, not dollars-per-token.
+4. **Remote execution**: deploy/run over SSH or agent runner on the target;
+   MLflow tracking server can live on the Mac mini (always-on) so runs from
+   every machine land in one registry.
+5. **Scheduling**: daily workflows (Pi) are a template type with cron/systemd
+   units generated with metadata labels.
+6. **Open-core angle**: homelab/small-team heterogeneous targets are a wedge
+   Backstage and cloud-only tools ignore; the paid control plane later adds
+   fleet registry, placement policy, and usage/cost rollups across targets.
+
+## Addendum 2 (2026-12-19): product principles — anyone, any compute, minutes to running
+
+Stated by the founder: flexibility for ANY compute environment, ruthlessly
+developer-friendly, no technical fluff, flexible UI, projects invocable
+almost immediately out of the box, and a path to production by simply
+connecting a cloud account / cloud credentials to the scaffold.
+
+Principles:
+1. **Time-to-first-run is the metric.** `goldenpath init` + `goldenpath run`
+   must work with zero config on a laptop; every required field has a sane
+   default or is asked once and remembered. Metadata governance happens
+   invisibly — defaults pre-filled, never a form-filling exercise.
+2. **Any compute is a target.** Laptop, homelab fleet (Mac Studio, DGX Spark,
+   RTX box, Pis), a single VPS, or cloud — same project, same commands.
+   Target auto-discovery (`goldenpath targets discover`) probes local
+   hardware and reachable hosts instead of asking users to describe them.
+3. **Flexible UI, CLI-first.** CLI is the core; a local web UI
+   (`goldenpath ui`) mirrors it for project creation, target management,
+   runs, and cost views. Same API underneath; UI never required.
+4. **Connect cloud, push to prod.** `goldenpath connect aws|gcp|azure` walks
+   through credential connection (OIDC/SSO preferred, keys stored in OS
+   keychain / cloud secret manager, never in the repo), then
+   `goldenpath deploy --target cloud` promotes the exact project that ran
+   locally — same tags, same metadata, now with real cloud cost attribution.
+5. **Progressive disclosure.** Beginner path shows three commands
+   (init/run/deploy). Power features (policy packs, custom templates,
+   capability constraints) exist but never block the first run.
+6. **No fluff.** Docs and UI copy in plain language; every screen answers
+   "what do I do next" in one line.
+
+Roadmap impact: UI and `connect`/`deploy` move up — they are the product,
+not polish. Ticket order in GROK_PROMPTS.md gets a corresponding addendum.
+
+## Addendum 3 (2026-12-19): modular composition — recipes, modules, environment profiles
+
+Generic pattern (clean-room): a production deploy is composed, not monolithic.
+
+- **Modules** = versioned, reusable building blocks with a declared interface:
+  inputs, outputs, required metadata/tags, capabilities, cost drivers.
+  Examples: container service (ECS/Fargate-style), load balancer, CI pipeline,
+  scheduled job, model endpoint, database, VPC/networking, observability.
+  Each module ships its own infra code (e.g. Terraform) as a versioned unit —
+  users never copy-paste .tf files; the generated project contains a thin
+  root that *references* pinned module versions.
+- **Recipes** = opinionated bundles of modules for a use case ("agent service",
+  "ML pipeline", "daily workflow"). A recipe is the pick-and-choose menu:
+  take the whole recipe, or take only the CI module, only the infra modules.
+- **Environment profiles** = named account/placement maps (dev/uat/prod ->
+  cloud account, region, network, security defaults). Connecting a cloud
+  account registers it into a profile; deploy resolves profile -> account,
+  so security/networking defaults are inherited, not re-asked per project.
+- **Composition file** (`goldenpath.yaml`): declares recipe/modules chosen,
+  module versions, metadata, target/profile per environment. The CLI
+  validates compatibility (module A needs networking module B), generates
+  the thin infra root + CI, and stamps tags through every module.
+- **Upgrades**: module versions are pinned; `goldenpath upgrade` shows diffs
+  and bumps pins — standardization survives over time instead of forking
+  at scaffold time. This is the key difference from cookiecutter-style
+  one-shot generation.
+- **Multi-container / sidecars**: a service module can declare sidecar
+  containers (proxy, VPN client, log shipper) as sub-modules with their own
+  tags and resource limits.
+
+## Decisions log
+- 2026-12-19: Terraform-only engine at launch; pluggable IaC later for
+  flexibility. Module manifest carries an `engine` field from day one
+  (default `terraform`) and the CLI talks to an engine-adapter interface
+  (plan/apply/destroy/outputs/state), but only the Terraform adapter is
+  implemented until a second engine is demanded by real users. Prefer
+  OpenTofu compatibility in generated code where free to do so.
+- 2026-12-19: No public registry at launch. Modules are git repos with a
+  manifest; official recipes/modules are designed and curated first-party.
+  Registry opens later, likely as private registry for paying/enterprise
+  customers (their internal standards), public registry only if adoption
+  demands it.
+- 2026-12-19: State hybrid approved: free tier state in user's cloud account
+  (auto-configured backend); paid tier managed state + remote runs + policy.
+  Competitor research in COMPETITORS.md: Humanitec/Kratix/Cycloid/IDPs and
+  HCP/Spacelift/env0/Scalr occupy adjacent space; differentiation is
+  ML/agent recipes + cost metadata + any-compute/homelab + no platform team.
+- 2026-12-19: Q4 decided — recipes for the most common agent/data/ML
+  workflow shapes, abstracted into 10 primitives (trigger, identity/secrets,
+  inputs, compute, state, outputs, guardrails, observability, placement,
+  lifecycle). See RECIPES.md. First recipes: agent-service, data-pipeline,
+  ml-training, daily-workflow, rag-ingestion.
+- 2026-12-19: Q5 drift — generated code is the user's to own; CLI warns on
+  drift from pinned modules/metadata (doctor), never blocks or reverts.
+  Enforcement is a paid managed-service feature, not a free-tier lock.
