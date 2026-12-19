@@ -149,8 +149,12 @@ records that the GPU stays idle. A model endpoint whose `weights_gb` is
 larger than the target GPU does not start, and the message names both sizes.
 `goldenpath doctor <project> --target <name>` prints that plan. It does not
 connect to the machine or copy the data. SSH to a homelab machine is not in
-this version. AWS is separate: `goldenpath connect aws`, then
-`goldenpath deploy --target aws`.
+this version. `goldenpath run --target <name>`, or a `compute_target` in the
+project file, prints that same plan and then runs on this machine. `--target`
+wins when both are set. A fit problem is printed and does not stop the local
+run. An unknown name exits 2 and does not run. The run does not copy the
+binding and does not refuse a machine that lacks the file. AWS is separate:
+`goldenpath connect aws`, then `goldenpath deploy --target aws`.
 
 When `compute_target` is set, `goldenpath tags` adds `goldenpath:compute-target`
 to the AWS, MLflow, Docker, and Kubernetes output.

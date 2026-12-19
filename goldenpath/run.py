@@ -6,6 +6,7 @@ import sys
 import yaml
 from .doctor import _expected_env, _locate
 from .schema import TEMPLATES, validate_metadata
+from .targets import TargetError, assess, discover_targets, format_plan
 from .templates import TemplateError, template_names
 
 RECORD = "records/stdout.txt"
@@ -17,13 +18,16 @@ def _allowed_templates():
         found = ()
     return tuple(dict.fromkeys((*TEMPLATES, *found)))
 
-def run_project(path, capture=False, record=False):
+def run_project(path, capture=False, record=False, target=None):
     """Execute src/<package>/main.py with GOLDENPATH_* set from project.yaml.
 
     capture=True collects the entrypoint's output and writes it to this process,
     so a caller can redirect it. The command-line default leaves the streams alone.
     record=True, or stdout_record: true, saves stdout to records/stdout.txt and
     prints a diff against the previous file. It does not import MLflow.
+    target names a registry entry. --target wins over compute_target. The fit
+    plan is printed, then the entrypoint runs on this machine. Nothing is copied.
+    An unknown name exits 2 before the entrypoint. A fit error does not.
     """
     root, config = _locate(path)
     if not config.is_file():
@@ -51,6 +55,11 @@ def run_project(path, capture=False, record=False):
         return 2
     if meta.get("stdout_record") is True:
         record = True
+    named = _named_target(meta, target)
+    if named:
+        fit = _show_plan(meta, named)
+        if fit:
+            return fit
     env = os.environ.copy()
     env.update(_expected_env(meta))
     src = str(root / "src")
@@ -78,6 +87,47 @@ def run_project(path, capture=False, record=False):
             print(f"error: {problem}", file=sys.stderr)
             return proc.returncode or 2
     return proc.returncode
+
+
+def _named_target(meta, target):
+    """The flag wins. A blank name means this run has no plan."""
+    if isinstance(target, str) and target.strip():
+        return target.strip()
+    raw = meta.get("compute_target")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return ""
+
+
+def _show_plan(meta, target_name):
+    """Print the fit plan. Return 2 when the registry cannot answer.
+
+    A fit error is printed and does not stop the local run. Nothing is copied.
+    """
+    try:
+        registry = discover_targets()
+    except TargetError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    found = registry.get(target_name)
+    if found is None:
+        known = ", ".join(registry)
+        print(
+            f"error: target {target_name!r} is not in the registry. known: {known}",
+            file=sys.stderr,
+        )
+        return 2
+    errors, plan = assess(meta, found)
+    for item in errors:
+        print(f"error: {item}", file=sys.stderr)
+    if plan is not None:
+        print(format_plan(plan))
+    elif not errors:
+        print(
+            f"{target_name} satisfies {meta.get('name', 'project')}. "
+            "No needs are declared."
+        )
+    return 0
 
 
 def _write_record(root, text):

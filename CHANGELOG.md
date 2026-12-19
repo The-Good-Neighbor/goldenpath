@@ -31,6 +31,10 @@ First public cut. Not published to PyPI.
   to `records/stdout.txt` and prints a diff. It does not import MLflow.
   Without that field or flag, run is unchanged. `check` and `doctor` do
   not edit `main.py`.
+- `run --target`, or `compute_target`, prints the fit plan and then runs
+  locally. It does not copy a data binding and does not refuse a machine
+  that lacks the file. An unknown target exits 2 before the entrypoint.
+  A fit error is printed and does not change a successful exit.
 - `init` of `ml-pipeline` or `data-pipeline` says MLflow has to be importable
   on this interpreter before run. A missing import prints that same next
   step instead of a traceback. The goldenpath package does not depend on

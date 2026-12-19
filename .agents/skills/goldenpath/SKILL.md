@@ -34,7 +34,8 @@ Commands other than `targets`, `connect`, `compose`, and `upgrade` take the proj
 ```bash
 goldenpath init <name> [--owner <handle>] [--project <slug>] \
   [--cost-center <id>] [--environment <env>] [--template <template>]
-goldenpath run [project] [--record]          # python -m <package>.main
+goldenpath run [project] [--record] [--target name]
+                                          # local run. --target prints the plan first
 goldenpath validate <project>
 goldenpath tags <project> --format all    # aws | mlflow | docker | k8s
 goldenpath doctor <project>               # report drift; change nothing
@@ -70,7 +71,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | Command | 0 | non-zero |
 | --- | --- | --- |
 | `init` | project written, one `Next:` line | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
-| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`. 2: yaml or `src/<package>/main.py` missing. A record write error returns the entrypoint code, or 2. |
+| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record` or `device_class: cpu` with `needs: [cuda]`. 2: yaml or `src/<package>/main.py` missing, or the target name is not in the registry. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
@@ -173,8 +174,11 @@ Match the stderr line, then do that one thing.
 - **`goldenpath ui` is open.** It listens on `127.0.0.1` only. Each page
   has one `Next:` line. Creating a project calls `init`. Saving details
   edits `config/project.yaml` and leaves every other key alone. Run and the
-  deploy plan call `run` and `deploy`. The page's deploy action is a dry
-  run: it does not build a container and it does not take a cloud target.
+  deploy plan call `run` and `deploy`. The page does not pass `--target`.
+  If the project sets `compute_target`, the page shows the fit plan and then
+  the entrypoint output. It does not copy a file. The page's deploy action
+  is a dry run: it does not build a container and it does not take a cloud
+  target.
 - **`targets discover` replaced the sample fleet.** A user file wins over
   `examples/targets.yaml`. Discover writes this machine only. Copy the
   example to `~/.config/goldenpath/targets.yaml` or `./targets.yaml` first
@@ -193,7 +197,13 @@ Match the stderr line, then do that one thing.
   `record: changed records/stdout.txt` and a diff, or `record: unchanged`
   when the bytes match and the file is left as it was. `check` does not
   rewrite the entrypoint. `doctor` does not edit `main.py`. Pass `--record`
-  or set `stdout_record: true`. Neither imports MLflow.
+  or set `stdout_record: true`. Neither imports MLflow. A fit plan printed
+  before the entrypoint is not part of that file.
+- **`run` printed `port:` and then the entrypoint.** That is success. The
+  plan is not a refusal. A CPU job on a GPU machine says the GPU stays idle.
+  The file named in a data binding is not copied, and a missing path does
+  not stop the run. `--target` wins over `compute_target`. `doctor --target`
+  is the check that returns 1. An unknown `--target` exits 2 and does not run.
 - **`Next: MLflow has to be importable on this interpreter before run.`**
   This was `ml-pipeline` or `data-pipeline`. `goldenpath run` uses the
   interpreter that installed goldenpath. It does not create a virtualenv

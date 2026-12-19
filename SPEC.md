@@ -84,10 +84,12 @@ goldenpath init <name> [--owner <h>] [--cost-center <cc>] [--environment <env>]
                        [--description <d>] [--output <dir>] [--force]
                        # defaults: git owner, personal, dev, template agent.
                        # Prints one next-step line. No prompt.
-goldenpath run [path] [--record]
+goldenpath run [path] [--record] [--target <name>]
                            # run the generated entrypoint with GOLDENPATH_* set.
                            # --record saves stdout to records/stdout.txt and
                            # prints a diff. It does not use MLflow.
+                           # --target prints the fit plan, then runs locally.
+                           # It does not copy. An unknown name exits 2 first.
 goldenpath ui [--root .] [--port 8765]
                            # local page; calls the same commands; loopback only
 goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
@@ -128,6 +130,9 @@ The first run prints `record: wrote records/stdout.txt`. The same bytes print
 stdout, and it is meant to be committed. Without the field and without
 `--record`, run is unchanged. `check` does not rewrite the entrypoint.
 `doctor` does not edit `main.py`. This does not import or install MLflow.
+`--target`, or `compute_target`, prints the fit plan before the entrypoint.
+The plan is not part of `records/stdout.txt`. An unknown name exits 2 and
+the entrypoint does not start. A fit error does not stop the local run.
 
 ## Template format
 Templates are directories discovered from the repo `templates/` folder and
@@ -338,6 +343,9 @@ Two fields sit on the job, next to `compute_target`:
    `local-mac`). `goldenpath doctor --target <name>` prints each binding
    that would be synced and whether the job starts. This version does not
    copy files or open a connection. The printed plan is the port.
+   `goldenpath run` prints that plan when `compute_target` or `--target` is
+   set, then runs on this machine. It does not copy the binding and it does
+   not refuse to run. `doctor --target` remains the fit check that returns 1.
 
 Fit is reported per target, not as a ban on porting:
 
