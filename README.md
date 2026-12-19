@@ -81,6 +81,14 @@ Those two templates do not create a virtualenv and do not install
 next step instead of a traceback. The goldenpath package does not depend on
 MLflow. The `agent` template still runs without it.
 
+Optional `stdout_record: true` in `config/project.yaml`, or
+`goldenpath run --record`, saves the lines the entrypoint already prints to
+`records/stdout.txt` and prints a diff against the previous file. The same
+bytes print `record: unchanged` and are not rewritten. It does not import or
+install MLflow. Without the field and without `--record`, run is unchanged,
+including the agent first run. `check` does not rewrite the entrypoint.
+`doctor` does not edit `main.py`. The file is meant to be committed.
+
 Generated project: `README.md`, `pyproject.toml`, `src/<pkg>/` (entry point +
 MLflow `tracking.py` that tags every run from `config/project.yaml` and logs
 the git commit, template name, and template version),

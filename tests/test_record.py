@@ -1,0 +1,156 @@
+"""Stdout record without MLflow. Printed lines are not an order."""
+import contextlib, io, os, subprocess, sys, tempfile, unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import yaml
+from goldenpath.cli import main
+
+LINES = 'print("line one")\nprint("line two")\n'
+CHANGED = 'print("line one")\nprint("line changed")\n'
+
+
+class TestStdoutRecord(unittest.TestCase):
+    def _env(self, home):
+        return {
+            "HOME": str(home),
+            "GOLDENPATH_POLICY": "",
+            "GOLDENPATH_TARGETS": "",
+            "AWS_PROFILE": "",
+            "AWS_ACCESS_KEY_ID": "",
+            "AWS_SECRET_ACCESS_KEY": "",
+            "AWS_SESSION_TOKEN": "",
+            "AWS_DEFAULT_REGION": "",
+            "AWS_REGION": "",
+        }
+
+    def _init(self, root):
+        home = Path(root) / "home"
+        home.mkdir()
+        with self._patch(home):
+            code = main(["init", "printed", "--owner", "adam", "--output", root])
+        self.assertEqual(code, 0)
+        return Path(root) / "printed", home
+
+    def _meta(self, project, **fields):
+        path = project / "config" / "project.yaml"
+        meta = yaml.safe_load(path.read_text())
+        meta.update(fields)
+        path.write_text(yaml.safe_dump(meta, sort_keys=False))
+        return meta
+
+    def test_field_records_a_diff_and_leaves_the_entrypoint(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, stdout_record=True)
+            script = project / "src" / "printed" / "main.py"
+            script.write_text(LINES)
+            before = script.read_bytes()
+            record = project / "records" / "stdout.txt"
+            with self._patch(home):
+                self.assertEqual(main(["check", str(project)]), 0)
+                self.assertEqual(script.read_bytes(), before)
+                self.assertEqual(main(["doctor", str(project), "--fix"]), 0)
+                self.assertEqual(script.read_bytes(), before)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = main(["run", str(project)])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("line one", text)
+            self.assertIn("line two", text)
+            self.assertIn("record: wrote records/stdout.txt", text)
+            self.assertEqual(record.read_text(), "line one\nline two\n")
+            self.assertNotIn("record:", record.read_text())
+            self.assertNotIn("records/", (project / ".gitignore").read_text())
+            script.write_text(CHANGED)
+            out = io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out):
+                code = main(["run", str(project)])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("record: changed records/stdout.txt", text)
+            self.assertIn("-line two", text)
+            self.assertIn("+line changed", text)
+            self.assertEqual(record.read_text(), "line one\nline changed\n")
+            out = io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out):
+                code = main(["run", str(project)])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("record: unchanged", text)
+            self.assertNotIn("record: changed", text)
+            self.assertEqual(record.read_text(), "line one\nline changed\n")
+
+    def test_agent_first_run_writes_no_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            (project / "src" / "sitecustomize.py").write_text(
+                "import sys\n"
+                "class _Block:\n"
+                "    def find_spec(self, name, path, target=None):\n"
+                "        if name == 'mlflow' or name.startswith('mlflow.'):\n"
+                "            raise ModuleNotFoundError("
+                "\"No module named 'mlflow'\", name='mlflow')\n"
+                "        return None\n"
+                "sys.meta_path.insert(0, _Block())\n"
+            )
+            # The default run does not pipe, so capture the process itself.
+            # A parent redirect would miss the entrypoint's stdout.
+            env = os.environ.copy()
+            env.update(self._env(home))
+            root = str(Path(__file__).resolve().parents[1])
+            previous = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = root if not previous else root + os.pathsep + previous
+            proc = subprocess.run(
+                [sys.executable, "-m", "goldenpath.cli", "run", str(project)],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            combined = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 0, combined)
+            self.assertIn("hello world", combined)
+            self.assertFalse((project / "records").exists())
+            self.assertNotIn("Traceback", combined)
+
+    def test_record_flag_without_the_field(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            meta = yaml.safe_load((project / "config" / "project.yaml").read_text())
+            self.assertNotIn("stdout_record", meta)
+            (project / "src" / "printed" / "main.py").write_text(LINES)
+            out = io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out):
+                code = main(["run", str(project), "--record"])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("record: wrote records/stdout.txt", text)
+            self.assertEqual(
+                (project / "records" / "stdout.txt").read_text(),
+                "line one\nline two\n",
+            )
+
+    def test_non_bool_stdout_record_does_not_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, stdout_record=1)
+            marker = project / "ran.txt"
+            (project / "src" / "printed" / "main.py").write_text(
+                "from pathlib import Path\n"
+                "Path('ran.txt').write_text('ran\\n')\n"
+            )
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 1)
+            self.assertIn("stdout_record must be true or false", err.getvalue())
+            self.assertFalse(marker.exists())
+            self.assertFalse((project / "records").exists())
+
+    def _patch(self, home):
+        from unittest.mock import patch
+        return patch.dict(os.environ, self._env(home), clear=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

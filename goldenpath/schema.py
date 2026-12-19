@@ -59,6 +59,8 @@ def _check_compute(meta, errors):
         errors.append("device_class cpu cannot declare need cuda")
     if "weights_gb" in meta and type(meta.get("weights_gb")) not in (int, float):
         errors.append("weights_gb must be a number")
+    if "stdout_record" in meta and type(meta.get("stdout_record")) is not bool:
+        errors.append("stdout_record must be true or false")
     wants_endpoint = device == "model_endpoint" or (
         isinstance(needs, list) and "model_endpoint" in needs
     )

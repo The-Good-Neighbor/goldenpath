@@ -27,6 +27,10 @@ First public cut. Not published to PyPI.
   line and does not prompt. An explicit blank is still rejected.
 - `run` executes the generated entrypoint with `GOLDENPATH_*` set. The
   default agent still runs when MLflow is not installed.
+- `run --record`, or `stdout_record: true`, saves the entrypoint's stdout
+  to `records/stdout.txt` and prints a diff. It does not import MLflow.
+  Without that field or flag, run is unchanged. `check` and `doctor` do
+  not edit `main.py`.
 - `init` of `ml-pipeline` or `data-pipeline` says MLflow has to be importable
   on this interpreter before run. A missing import prints that same next
   step instead of a traceback. The goldenpath package does not depend on

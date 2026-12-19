@@ -34,7 +34,7 @@ Commands other than `targets`, `connect`, `compose`, and `upgrade` take the proj
 ```bash
 goldenpath init <name> [--owner <handle>] [--project <slug>] \
   [--cost-center <id>] [--environment <env>] [--template <template>]
-goldenpath run [project]                      # python -m <package>.main
+goldenpath run [project] [--record]          # python -m <package>.main
 goldenpath validate <project>
 goldenpath tags <project> --format all    # aws | mlflow | docker | k8s
 goldenpath doctor <project>               # report drift; change nothing
@@ -70,7 +70,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | Command | 0 | non-zero |
 | --- | --- | --- |
 | `init` | project written, one `Next:` line | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
-| `run` | the entrypoint exited 0 | the entrypoint's code. 1: metadata invalid. 2: yaml or `src/<package>/main.py` missing. |
+| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`. 2: yaml or `src/<package>/main.py` missing. A record write error returns the entrypoint code, or 2. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
@@ -100,8 +100,10 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 `template`. `description` is optional. `init` writes only those keys. Add any
 other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
-`model_endpoint`), `device_class`, `weights_gb`, and `data` are optional
-and are checked when present. A `cpu` job cannot also need `cuda`.
+`model_endpoint`), `device_class`, `weights_gb`, `data`, and `stdout_record`
+are optional and are checked when present. A `cpu` job cannot also need
+`cuda`. `stdout_record` must be true or false. When it is true, `run` saves
+stdout to `records/stdout.txt` and prints a diff. It does not use MLflow.
 
 - `name` and `project`: lowercase slug, 2–63 characters, `[a-z0-9][a-z0-9_-]*`.
 - `owner`: handle or email, no spaces.
@@ -184,7 +186,14 @@ Match the stderr line, then do that one thing.
   not prompt. The command stores a profile name, not a key or an address.
 - **`run` printed `hello world`.** The default agent found no MLflow and
   still finished. Install MLflow on that same interpreter to log the example
-  run. Do not add it to the goldenpath package.
+  run. Do not add it to the goldenpath package. That first run does not
+  write `records/stdout.txt`.
+- **`record: wrote records/stdout.txt`.** That is success. The file is the
+  entrypoint's stdout, and it is meant to be committed. A later run prints
+  `record: changed records/stdout.txt` and a diff, or `record: unchanged`
+  when the bytes match and the file is left as it was. `check` does not
+  rewrite the entrypoint. `doctor` does not edit `main.py`. Pass `--record`
+  or set `stdout_record: true`. Neither imports MLflow.
 - **`Next: MLflow has to be importable on this interpreter before run.`**
   This was `ml-pipeline` or `data-pipeline`. `goldenpath run` uses the
   interpreter that installed goldenpath. It does not create a virtualenv

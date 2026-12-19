@@ -360,3 +360,30 @@ targets.yaml output. No bundled LLM download; no credential handling.
 Tests: detection on fixtures; parser turns sample descriptions into targets;
 unverified targets don't block init.
 ```
+
+Ticket H — stdout record without MLflow:
+```
+goldenpath run can keep the lines a project already prints. Optional
+stdout_record: true in config/project.yaml, or goldenpath run --record,
+writes those lines to records/stdout.txt and prints a diff against the
+previous file. It does not import or install MLflow. Without the field and
+without --record, run is unchanged, including the agent first run.
+check does not rewrite the entrypoint. doctor does not edit main.py.
+Tests: a two-line fixture is recorded; a second run with one line changed
+prints a diff; the agent first run does not write a record and does not
+need MLflow.
+```
+
+Ticket I — optional device class and a data name:
+```
+A project may set device_class: cpu. That project must not set
+needs: [cuda]. It may name a data binding (name, host, and path).
+goldenpath run still executes on this machine. It does not sync the
+binding and does not refuse to run when the file is absent. If the project
+names compute_target, or run is given --target, run prints the existing
+fit plan and then runs locally. A CPU job on a GPU target shows that the
+GPU stays idle. That is not a failure.
+Tests: cpu plus needs cuda fails validation and does not run; a cpu project
+with a named binding runs locally when the path is missing; naming rtx4070
+prints the idle-GPU plan and still runs.
+```

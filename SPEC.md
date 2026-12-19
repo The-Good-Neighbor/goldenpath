@@ -84,7 +84,10 @@ goldenpath init <name> [--owner <h>] [--cost-center <cc>] [--environment <env>]
                        [--description <d>] [--output <dir>] [--force]
                        # defaults: git owner, personal, dev, template agent.
                        # Prints one next-step line. No prompt.
-goldenpath run [path]          # run the generated entrypoint with GOLDENPATH_* set
+goldenpath run [path] [--record]
+                           # run the generated entrypoint with GOLDENPATH_* set.
+                           # --record saves stdout to records/stdout.txt and
+                           # prints a diff. It does not use MLflow.
 goldenpath ui [--root .] [--port 8765]
                            # local page; calls the same commands; loopback only
 goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
@@ -117,6 +120,14 @@ The default agent still exits 0 when MLflow is not installed.
 `ml-pipeline` and `data-pipeline` do not. Their init line says MLflow has to
 be importable on this interpreter before run, and a missing import prints
 that same next step instead of a traceback.
+`stdout_record: true`, or `goldenpath run --record`, writes the entrypoint's
+stdout to `records/stdout.txt` and prints a diff against the previous file.
+The first run prints `record: wrote records/stdout.txt`. The same bytes print
+`record: unchanged` and are not rewritten. A change prints
+`record: changed records/stdout.txt` and a unified diff. The file is only
+stdout, and it is meant to be committed. Without the field and without
+`--record`, run is unchanged. `check` does not rewrite the entrypoint.
+`doctor` does not edit `main.py`. This does not import or install MLflow.
 
 ## Template format
 Templates are directories discovered from the repo `templates/` folder and

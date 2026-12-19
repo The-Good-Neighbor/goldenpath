@@ -177,7 +177,7 @@ def cmd_targets(a):
     return 0
 
 def cmd_run(a):
-    return run_project(a.path)
+    return run_project(a.path, record=bool(getattr(a, "record", False)))
 
 def cmd_ui(a):
     return serve(a.root, a.port)
@@ -262,6 +262,8 @@ def main(argv=None):
     tg.set_defaults(fn=cmd_targets)
     r = sub.add_parser("run", help="run the project entrypoint with metadata env vars")
     r.add_argument("path", nargs="?", default=".")
+    r.add_argument("--record", action="store_true",
+                   help="save stdout to records/stdout.txt and print a diff. Does not use MLflow.")
     r.set_defaults(fn=cmd_run)
     ui_parser = sub.add_parser("ui", help="open a local page for projects in this folder")
     ui_parser.add_argument("--root", default=".", help="folder to list (default: .)")
