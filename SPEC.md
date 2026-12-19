@@ -87,11 +87,14 @@ Missing required values are prompted for interactively; non-interactive runs
 fail loudly instead of guessing.
 
 ## Template format
-v0.1 templates are embedded in `goldenpath/generate.py` (one entry-point
-variant per template type; shared tracking/Docker/CI). Planned v0.2: external
-templates as directories with a `template.yaml` manifest (variables, files,
-post-create hooks) so teams/contributors can ship their own golden paths
-without forking the CLI — this is also the community-contribution surface.
+Templates are directories discovered from the repo `templates/` folder and
+from `~/.config/goldenpath/templates/` (the user directory overrides the same
+name). Each directory has a `template.yaml` manifest — name, description,
+variables with defaults, and a files list — plus template files that use
+`{{variable}}` placeholders. `config/project.yaml` is still written with
+PyYAML from the metadata mapping so quoting stays exact. Built-ins:
+`ml-pipeline`, `agent`, `data-pipeline`. A new directory is usable without
+changing the CLI. This is the community-contribution surface.
 
 ## Open-core split
 - **Free, Apache-2.0:** CLI, templates, schema, validators, tag propagation,
@@ -112,7 +115,7 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
 
 ## Roadmap
 1. **MVP (done, v0.1):** local CLI, 3 templates, schema, tags, tests.
-2. **Harden:** external template format, `goldenpath deploy` stubs per cloud,
+2. **Harden:** external template format (done), `goldenpath deploy` stubs per cloud,
    pre-commit/CI validation action, docs site.
 3. **Publish:** rename if needed, GitHub repo, PyPI, launch post; target
    5–10 teams using it.

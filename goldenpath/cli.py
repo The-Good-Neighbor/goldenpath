@@ -4,10 +4,14 @@ import yaml
 from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
 from .generate import generate
 from .tags import format_tags
+from .templates import TemplateError, template_names
 
 def _prompt(label, choices=None):
     suffix = f" [{'/'.join(choices)}]" if choices else ""
     return input(f"{label}{suffix}: ").strip()
+
+def _allowed_templates():
+    return tuple(dict.fromkeys((*TEMPLATES, *template_names())))
 
 def cmd_init(a):
     meta = {"name": a.name, "owner": a.owner, "project": a.project or a.name,
@@ -16,11 +20,11 @@ def cmd_init(a):
     if sys.stdin.isatty():
         for field, label, choices in [("owner","Owner (handle/email)",None),
             ("cost_center","Cost center",None),("environment","Environment",ENVIRONMENTS),
-            ("template","Template",TEMPLATES)]:
+            ("template","Template",tuple(template_names()))]:
             if not meta.get(field):
                 meta[field] = _prompt(label, choices)
     meta = normalize(meta)
-    errors = validate_metadata(meta)
+    errors = validate_metadata(meta, templates=_allowed_templates())
     if errors:
         print("error: invalid metadata:", file=sys.stderr)
         [print(f"  - {e}", file=sys.stderr) for e in errors]
@@ -30,6 +34,10 @@ def cmd_init(a):
         written = generate(meta, dest, force=a.force)
     except FileExistsError as e:
         print(f"error: {e}", file=sys.stderr); return 2
+    except TemplateError as e:
+        print("error: template:", file=sys.stderr)
+        [print(f"  - {item}", file=sys.stderr) for item in e.errors]
+        return 2
     print(f"Created {dest} ({meta['template']}) with {len(written)} files:")
     [print(f"  {w}") for w in written]
     return 0
@@ -44,7 +52,7 @@ def _load(path):
 def cmd_validate(a):
     try: meta = _load(a.path)
     except FileNotFoundError as e: print(f"error: {e}", file=sys.stderr); return 2
-    errors = validate_metadata(meta)
+    errors = validate_metadata(meta, templates=_allowed_templates())
     if errors:
         print("INVALID:", file=sys.stderr)
         [print(f"  - {e}", file=sys.stderr) for e in errors]
@@ -56,7 +64,7 @@ def cmd_validate(a):
 def cmd_tags(a):
     try: meta = _load(a.path)
     except FileNotFoundError as e: print(f"error: {e}", file=sys.stderr); return 2
-    errors = validate_metadata(meta)
+    errors = validate_metadata(meta, templates=_allowed_templates())
     if errors:
         print("error: fix metadata first: " + "; ".join(errors), file=sys.stderr); return 1
     fmts = ["aws","mlflow","docker","k8s"] if a.format == "all" else [a.format]
@@ -66,6 +74,15 @@ def cmd_tags(a):
     return 0
 
 def main(argv=None):
+    try:
+        names = template_names()
+    except TemplateError as e:
+        print("error: template:", file=sys.stderr)
+        [print(f"  - {item}", file=sys.stderr) for item in e.errors]
+        return 2
+    if not names:
+        print("error: no templates discovered", file=sys.stderr)
+        return 2
     p = argparse.ArgumentParser(prog="goldenpath",
         description="Launch ML/agent projects on a golden path: required metadata, propagated tags.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -73,7 +90,9 @@ def main(argv=None):
     i.add_argument("name"); i.add_argument("--owner"); i.add_argument("--project")
     i.add_argument("--cost-center", dest="cost_center")
     i.add_argument("--environment", choices=ENVIRONMENTS)
-    i.add_argument("--template", choices=TEMPLATES, default="ml-pipeline")
+    default_template = "ml-pipeline" if "ml-pipeline" in names else names[0]
+    i.add_argument("--template", choices=names, default=default_template,
+                   help="discovered template (templates/ or ~/.config/goldenpath/templates/)")
     i.add_argument("--description"); i.add_argument("--output", help="parent directory")
     i.add_argument("--force", action="store_true"); i.set_defaults(fn=cmd_init)
     v = sub.add_parser("validate", help="validate config/project.yaml")

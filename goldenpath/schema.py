@@ -8,8 +8,11 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 COST_CENTER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{1,127}$")
 
-def validate_metadata(meta):
-    """Return list of error strings; empty means valid."""
+def validate_metadata(meta, templates=None):
+    """Return list of error strings; empty means valid.
+
+    templates, when set, is the allow-list (built-ins plus discovered names).
+    """
     errors = []
     if not isinstance(meta, dict):
         return ["metadata must be a mapping"]
@@ -28,9 +31,10 @@ def validate_metadata(meta):
     env = meta.get("environment")
     if isinstance(env, str) and env.strip() and env.strip() not in ENVIRONMENTS:
         errors.append(f"environment {env!r} must be one of {', '.join(ENVIRONMENTS)}")
+    allowed = tuple(templates) if templates is not None else TEMPLATES
     tpl = meta.get("template")
-    if isinstance(tpl, str) and tpl.strip() and tpl.strip() not in TEMPLATES:
-        errors.append(f"template {tpl!r} must be one of {', '.join(TEMPLATES)}")
+    if isinstance(tpl, str) and tpl.strip() and tpl.strip() not in allowed:
+        errors.append(f"template {tpl!r} must be one of {', '.join(allowed)}")
     return errors
 
 def normalize(meta):

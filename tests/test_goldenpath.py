@@ -1,11 +1,13 @@
-import json, sys, tempfile, unittest
+import contextlib, io, json, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import yaml
 from goldenpath.schema import validate_metadata
 from goldenpath.generate import generate
 from goldenpath.tags import format_tags
 from goldenpath.cli import main
+from goldenpath.templates import TemplateError, render_text, template_names, validate_manifest
 
 GOOD = {"name":"churn-model","owner":"adam","project":"churn",
         "cost_center":"CC-1042","environment":"dev","template":"ml-pipeline"}
@@ -35,6 +37,7 @@ class TestGenerateAndTags(unittest.TestCase):
             docker = (dest/"Dockerfile").read_text()
             self.assertIn('goldenpath.cost-center="CC-1042"', docker)
             self.assertIn("COPY config/ ./config/", docker)
+            self.assertIn('CMD ["python","-m","churn_model.main"]', docker)
             tracking = (dest/"src/churn_model/tracking.py").read_text()
             self.assertIn('tags["goldenpath:managed-by"] = "goldenpath"', tracking)
             ci = (dest/".github/workflows/ci.yml").read_text()
@@ -74,6 +77,79 @@ class TestCLI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             rc = main(["init","x-proj","--owner","adam","--cost-center"," ","--environment","dev","--output",d])
             self.assertEqual(rc, 2)
+
+class TestTemplates(unittest.TestCase):
+    def test_discovery_and_help(self):
+        self.assertEqual(template_names()[:3], ["ml-pipeline", "agent", "data-pipeline"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            with self.assertRaises(SystemExit) as caught:
+                main(["init", "--help"])
+        self.assertEqual(caught.exception.code, 0)
+        text = buf.getvalue()
+        for name in ("ml-pipeline", "agent", "data-pipeline"):
+            self.assertIn(name, text)
+
+    def test_placeholder_and_manifest(self):
+        self.assertEqual(render_text("{{cost_center}}", {"cost_center": "CC-1"}), "CC-1")
+        with self.assertRaises(TemplateError):
+            render_text("{{nope}}", {})
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "broken"
+            bad.mkdir()
+            (bad / "template.yaml").write_text("name: other\ndescription: x\nvariables: {}\nfiles: []\n")
+            errs = validate_manifest(bad)
+            self.assertTrue(any("name" in e for e in errs))
+            self.assertTrue(any("files" in e for e in errs))
+
+    def test_unknown_template(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(TemplateError):
+                generate({**GOOD, "template": "no-such"}, Path(d) / "x")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as caught:
+                main(["init", "x-proj", "--owner", "adam", "--cost-center", "CC-1",
+                      "--environment", "dev", "--template", "no-such"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("no-such", err.getvalue())
+
+    def test_user_template_without_code_change(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home) / ".config" / "goldenpath" / "templates" / "demo-widget"
+            root.mkdir(parents=True)
+            (root / "template.yaml").write_text(
+                "name: demo-widget\n"
+                "description: A tiny extra template.\n"
+                "variables:\n"
+                "  name: {}\n"
+                "  shout:\n"
+                "    default: hi\n"
+                "files:\n"
+                "  - src: hello.txt.tpl\n"
+                "    dest: hello.txt\n"
+            )
+            (root / "hello.txt.tpl").write_text("{{name}} {{shout}}\n")
+            with patch("goldenpath.templates.Path.home", return_value=Path(home)):
+                self.assertIn("demo-widget", template_names())
+                parent = Path(home) / "out"
+                rc = main(["init", "widget", "--owner", "adam", "--cost-center", "CC-1",
+                           "--environment", "dev", "--template", "demo-widget",
+                           "--output", str(parent)])
+                self.assertEqual(rc, 0)
+                self.assertEqual((parent / "widget" / "hello.txt").read_text(), "widget hi\n")
+                self.assertEqual(main(["validate", str(parent / "widget")]), 2)
+
+    def test_invalid_user_manifest_is_loud(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home) / ".config" / "goldenpath" / "templates" / "bad-one"
+            root.mkdir(parents=True)
+            (root / "template.yaml").write_text(
+                "name: bad-one\ndescription: broken\nvariables: {}\nfiles: []\n"
+            )
+            with patch("goldenpath.templates.Path.home", return_value=Path(home)):
+                with self.assertRaises(TemplateError):
+                    template_names()
 
 if __name__ == "__main__":
     unittest.main()

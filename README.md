@@ -30,7 +30,10 @@ MLflow `tracking.py` that tags every run from `config/project.yaml`),
 `config/project.yaml` (metadata source of truth), `Dockerfile` (labels from
 metadata), `.github/workflows/ci.yml`, `.gitignore`, smoke test.
 
-Templates: `ml-pipeline` · `agent` · `data-pipeline`.
+Templates: `ml-pipeline` · `agent` · `data-pipeline`, loaded from `templates/`
+in this repo. A directory dropped in `templates/` or
+`~/.config/goldenpath/templates/` (with a `template.yaml` manifest) is usable
+without changing the CLI.
 
 ## Open core
 Free and Apache-2.0: CLI, templates, schema, validators, tag propagation.

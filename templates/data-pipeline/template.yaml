@@ -1,0 +1,34 @@
+name: data-pipeline
+description: Run a data pipeline and log the run to MLflow.
+variables:
+  name: {}
+  owner: {}
+  project: {}
+  cost_center: {}
+  environment: {}
+  template:
+    default: data-pipeline
+  description:
+    default: ""
+  pkg: {}
+files:
+  - src: README.md.tpl
+    dest: README.md
+  - src: pyproject.toml.tpl
+    dest: pyproject.toml
+  - dest: config/project.yaml
+    render: metadata
+  - src: __init__.py
+    dest: src/{{pkg}}/__init__.py
+  - src: main.py
+    dest: src/{{pkg}}/main.py
+  - src: tracking.py
+    dest: src/{{pkg}}/tracking.py
+  - src: Dockerfile.tpl
+    dest: Dockerfile
+  - src: ci.yml.tpl
+    dest: .github/workflows/ci.yml
+  - src: gitignore
+    dest: .gitignore
+  - src: test_smoke.py
+    dest: tests/test_smoke.py
