@@ -65,16 +65,20 @@ def start_run(run_name=None):
     mlflow.set_experiment(meta["project"])
     tags = {f"goldenpath:{k.replace('_','-')}": str(meta[k]) for k in
             ("name","project","owner","cost_center","environment","template")}
+    tags["goldenpath:managed-by"] = "goldenpath"
     return mlflow.start_run(run_name=run_name, tags=tags)
 ''',
-     "Dockerfile": f"FROM python:3.12-slim\n{docker_labels}\nWORKDIR /app\nCOPY pyproject.toml config/ ./\nCOPY src/ ./src/\nRUN pip install --no-cache-dir .\nCMD [\"python\",\"-m\",\"{pkg}.main\"]\n",
+     "Dockerfile": f"FROM python:3.12-slim\n{docker_labels}\nWORKDIR /app\nCOPY pyproject.toml ./\nCOPY config/ ./config/\nCOPY src/ ./src/\nRUN pip install --no-cache-dir .\nCMD [\"python\",\"-m\",\"{pkg}.main\"]\n",
      ".github/workflows/ci.yml": f"""name: ci
 on: [push, pull_request]
 env:
+  GOLDENPATH_NAME: {meta['name']}
   GOLDENPATH_PROJECT: {meta['project']}
   GOLDENPATH_OWNER: {meta['owner']}
   GOLDENPATH_COST_CENTER: {meta['cost_center']}
   GOLDENPATH_ENVIRONMENT: {meta['environment']}
+  GOLDENPATH_TEMPLATE: {meta['template']}
+  GOLDENPATH_MANAGED_BY: goldenpath
 jobs:
   test:
     runs-on: ubuntu-latest

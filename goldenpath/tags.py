@@ -27,7 +27,6 @@ def format_tags(meta, fmt):
     if fmt == "k8s":
         lines = ["labels:"]
         for k, v in tags.items():
-            key = "app.kubernetes.io/name" if k.endswith(":name") else k.replace(":", "/")
-            lines.append(f"  {key}: {_k8s_value(v)}")
+            lines.append(f"  {k.replace(':', '/')}: {_k8s_value(v)}")
         return "\n".join(lines)
     raise ValueError(f"unknown format {fmt!r}; use aws|mlflow|docker|k8s")

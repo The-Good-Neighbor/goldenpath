@@ -14,6 +14,7 @@ class TestSchema(unittest.TestCase):
     def test_good(self): self.assertEqual(validate_metadata(GOOD), [])
     def test_blank_rejected(self):
         self.assertTrue(any("owner" in e for e in validate_metadata({**GOOD,"owner":"  "})))
+        self.assertTrue(any("cost_center" in e for e in validate_metadata({**GOOD,"cost_center":""})))
     def test_bad_env_and_template(self):
         errs = validate_metadata({**GOOD,"environment":"production","template":"web"})
         self.assertEqual(len(errs), 2)
@@ -31,7 +32,15 @@ class TestGenerateAndTags(unittest.TestCase):
                 self.assertIn(rel, written); self.assertTrue((dest/rel).exists())
             meta = yaml.safe_load((dest/"config/project.yaml").read_text())
             self.assertEqual(meta["cost_center"], "CC-1042")
-            self.assertIn('goldenpath.cost-center="CC-1042"', (dest/"Dockerfile").read_text())
+            docker = (dest/"Dockerfile").read_text()
+            self.assertIn('goldenpath.cost-center="CC-1042"', docker)
+            self.assertIn("COPY config/ ./config/", docker)
+            tracking = (dest/"src/churn_model/tracking.py").read_text()
+            self.assertIn('tags["goldenpath:managed-by"] = "goldenpath"', tracking)
+            ci = (dest/".github/workflows/ci.yml").read_text()
+            self.assertIn("GOLDENPATH_NAME: churn-model", ci)
+            self.assertIn("GOLDENPATH_TEMPLATE: ml-pipeline", ci)
+            self.assertIn("GOLDENPATH_MANAGED_BY: goldenpath", ci)
     def test_refuses_nonempty(self):
         with tempfile.TemporaryDirectory() as d:
             generate(GOOD, Path(d)/"x")
@@ -41,7 +50,12 @@ class TestGenerateAndTags(unittest.TestCase):
         self.assertIn({"Key":"goldenpath:owner","Value":"adam"}, aws)
         self.assertIn("goldenpath:environment=dev", format_tags(GOOD,"mlflow"))
         self.assertIn('LABEL goldenpath.project="churn"', format_tags(GOOD,"docker"))
-        self.assertIn("goldenpath/cost-center: CC-1042", format_tags(GOOD,"k8s"))
+        k8s = format_tags(GOOD,"k8s")
+        self.assertIn("goldenpath/name: churn-model", k8s)
+        self.assertIn("goldenpath/cost-center: CC-1042", k8s)
+        self.assertNotIn("app.kubernetes.io/name", k8s)
+        mailed = format_tags({**GOOD, "owner": "adam@example.com"}, "k8s")
+        self.assertIn("goldenpath/owner: adam-example.com", mailed)
 
 class TestCLI(unittest.TestCase):
     def test_end_to_end(self):
@@ -55,6 +69,10 @@ class TestCLI(unittest.TestCase):
     def test_init_rejects_missing_owner_noninteractive(self):
         with tempfile.TemporaryDirectory() as d:
             rc = main(["init","x-proj","--cost-center","CC-1","--environment","dev","--output",d])
+            self.assertEqual(rc, 2)
+    def test_init_rejects_blank_cost_center_noninteractive(self):
+        with tempfile.TemporaryDirectory() as d:
+            rc = main(["init","x-proj","--owner","adam","--cost-center"," ","--environment","dev","--output",d])
             self.assertEqual(rc, 2)
 
 if __name__ == "__main__":
