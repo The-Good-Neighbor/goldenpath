@@ -33,7 +33,8 @@ That is the whole first run. Owner comes from `git config --global` (your
 account name if git has none), the cost center is `personal`, the environment is `dev`,
 and the template is `agent`. Init prints one next step and does not prompt.
 The agent prints `hello world` when MLflow is not installed, and logs the
-example run when it is.
+example run when it is. Recording this machine is optional and not required
+for that first run: `goldenpath targets discover`.
 
 Set the metadata yourself when you want to:
 
@@ -87,6 +88,15 @@ include this step in `.github/workflows/ci.yml`.
 and two Pis). Copy that file to `./targets.yaml` or
 `~/.config/goldenpath/targets.yaml` to replace it. `GOLDENPATH_TARGETS`
 points at another file.
+
+`goldenpath targets discover` probes this machine only: OS, architecture,
+RAM, and `nvidia-smi` or `system_profiler` when the command exists. It merges
+that one entry into `./targets.yaml` if that file is already there, otherwise
+into `~/.config/goldenpath/targets.yaml`. Re-running refreshes this machine
+and leaves every other name alone. It does not SSH, and it does not copy the
+sample fleet. Apple silicon is recorded as unified memory with `gpu: false`,
+because that GPU is not CUDA. A discrete NVIDIA card sets `gpu: true` and
+`gpu_memory_gb`.
 
 `compute_target` and `needs` in `config/project.yaml` are optional. A project
 that needs `cuda` fits `rtx4070` and does not fit `pi-1`. A CPU job with a

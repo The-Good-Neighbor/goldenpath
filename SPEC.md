@@ -91,6 +91,8 @@ goldenpath check [path]        # validate, then doctor; non-zero if either fails
 goldenpath deploy [path] [--target local-docker] [--apply]
                            # dry-run unless --apply; builds and runs the container
 goldenpath targets [--file path]       # list the registry; default is examples/targets.yaml
+goldenpath targets discover [--file path]
+                           # probe this machine and merge it into targets.yaml
 goldenpath doctor [path] --target <name>
                            # fit check and port plan; does not connect or copy
 ```
@@ -178,7 +180,9 @@ Design consequences:
    Both are optional. When present they are validated. `goldenpath targets`
    lists the registry. `goldenpath doctor --target` checks fit and prints
    the port plan. It does not connect, copy data, or deploy. Example fleet:
-   `examples/targets.yaml`.
+   `examples/targets.yaml`. `goldenpath targets discover` probes this machine
+   (OS, arch, RAM, and `nvidia-smi` or `system_profiler` when present) and
+   merges that one entry into the user registry. It does not contact other hosts.
 2. **Capability-based placement**: templates declare needs (e.g.
    `needs: [cuda]`, `min_memory_gb: 32`, `model_endpoint: true`); the CLI
    reports when the chosen target cannot satisfy a need the job actually

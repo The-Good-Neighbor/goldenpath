@@ -10,6 +10,7 @@ from .deploy import run_deploy
 from .defaults import default_owner
 from .policy import PolicyError, discover_policy, enforce_policy
 from .run import run_project
+from .probe import discover_to
 from .targets import TargetError, assess, discover_targets, format_plan, format_registry
 
 def _allowed_templates():
@@ -128,6 +129,15 @@ def cmd_doctor(a):
     return code
 
 def cmd_targets(a):
+    if getattr(a, "action", None) == "discover":
+        try:
+            path, target = discover_to(getattr(a, "file", None))
+        except TargetError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        print(f"Wrote {path}")
+        print(format_registry({target["name"]: target}))
+        return 0
     try:
         registry = discover_targets(getattr(a, "file", None))
     except TargetError as exc:
@@ -194,8 +204,10 @@ def main(argv=None):
     d.add_argument("--target",
                    help="check capability fit against this registry name; does not connect")
     d.set_defaults(fn=cmd_doctor)
-    tg = sub.add_parser("targets", help="list compute targets and their capabilities")
-    tg.add_argument("--file", help="targets.yaml; default is discovery or the example fleet")
+    tg = sub.add_parser("targets", help="list compute targets, or discover this machine")
+    tg.add_argument("action", nargs="?", choices=("discover",), default=None,
+                    help="discover probes this machine and merges it into targets.yaml")
+    tg.add_argument("--file", help="targets.yaml to read, or to write when discovering")
     tg.set_defaults(fn=cmd_targets)
     r = sub.add_parser("run", help="run the project entrypoint with metadata env vars")
     r.add_argument("path", nargs="?", default=".")

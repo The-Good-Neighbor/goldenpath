@@ -27,3 +27,5 @@ First public cut. Not published to PyPI.
   line and does not prompt. An explicit blank is still rejected.
 - `run` executes the generated entrypoint with `GOLDENPATH_*` set. The
   default agent still runs when MLflow is not installed.
+- `targets discover` probes this machine and merges it into `targets.yaml`.
+  Other entries are kept. No other host is contacted.

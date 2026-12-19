@@ -107,9 +107,9 @@ def format_registry(targets):
     for target in targets.values():
         caps = target["capabilities"]
         parts = [f"{target['name']}", f"type={target['type']}"]
-        if target["host"]:
+        if target.get("host"):
             parts.append(f"host={target['host']}")
-        if target["endpoint"]:
+        if target.get("endpoint"):
             parts.append(f"endpoint={target['endpoint']}")
         for key in ("gpu", "arch", "memory_gb", "gpu_memory_gb", "unified_memory_gb"):
             if key in caps:
