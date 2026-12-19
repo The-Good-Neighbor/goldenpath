@@ -1,4 +1,4 @@
-import argparse, sys
+import argparse, shlex, sys
 from pathlib import Path
 import yaml
 from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
@@ -7,12 +7,10 @@ from .tags import format_tags
 from .templates import TemplateError, template_names
 from .doctor import doctor
 from .deploy import run_deploy
+from .defaults import default_owner
 from .policy import PolicyError, discover_policy, enforce_policy
+from .run import run_project
 from .targets import TargetError, assess, discover_targets, format_plan, format_registry
-
-def _prompt(label, choices=None):
-    suffix = f" [{'/'.join(choices)}]" if choices else ""
-    return input(f"{label}{suffix}: ").strip()
 
 def _allowed_templates():
     return tuple(dict.fromkeys((*TEMPLATES, *template_names())))
@@ -25,15 +23,11 @@ def _policy_problems(meta, explicit, project_dir=None):
     return enforce_policy(meta, policy)
 
 def cmd_init(a):
-    meta = {"name": a.name, "owner": a.owner, "project": a.project or a.name,
+    # None means omitted. An explicit blank stays blank and fails validation.
+    owner = default_owner() if a.owner is None else a.owner
+    meta = {"name": a.name, "owner": owner, "project": a.project or a.name,
             "cost_center": a.cost_center, "environment": a.environment,
             "template": a.template, "description": a.description or ""}
-    if sys.stdin.isatty():
-        for field, label, choices in [("owner","Owner (handle/email)",None),
-            ("cost_center","Cost center",None),("environment","Environment",ENVIRONMENTS),
-            ("template","Template",tuple(template_names()))]:
-            if not meta.get(field):
-                meta[field] = _prompt(label, choices)
     meta = normalize(meta)
     errors = validate_metadata(meta, templates=_allowed_templates())
     errors.extend(_policy_problems(meta, getattr(a, "policy", None)))
@@ -52,6 +46,7 @@ def cmd_init(a):
         return 2
     print(f"Created {dest} ({meta['template']}) with {len(written)} files:")
     [print(f"  {w}") for w in written]
+    print(f"Next: cd {shlex.quote(str(dest))} && goldenpath run")
     return 0
 
 def _load(path):
@@ -141,6 +136,9 @@ def cmd_targets(a):
     print(format_registry(registry))
     return 0
 
+def cmd_run(a):
+    return run_project(a.path)
+
 def cmd_deploy(a):
     if a.dry_run and a.apply:
         print("error: pass only one of --dry-run and --apply", file=sys.stderr)
@@ -168,12 +166,16 @@ def main(argv=None):
         description="Launch ML/agent projects on a golden path: required metadata, propagated tags.")
     sub = p.add_subparsers(dest="cmd", required=True)
     i = sub.add_parser("init", help="scaffold a new project")
-    i.add_argument("name"); i.add_argument("--owner"); i.add_argument("--project")
-    i.add_argument("--cost-center", dest="cost_center")
-    i.add_argument("--environment", choices=ENVIRONMENTS)
-    default_template = "ml-pipeline" if "ml-pipeline" in names else names[0]
+    i.add_argument("name")
+    i.add_argument("--owner", help="default: git config user.email, else the account name")
+    i.add_argument("--project")
+    i.add_argument("--cost-center", dest="cost_center", default="personal",
+                   help="default: personal")
+    i.add_argument("--environment", choices=ENVIRONMENTS, default="dev",
+                   help="default: dev")
+    default_template = "agent" if "agent" in names else names[0]
     i.add_argument("--template", choices=names, default=default_template,
-                   help="discovered template (templates/ or ~/.config/goldenpath/templates/)")
+                   help=f"default: {default_template}")
     i.add_argument("--description"); i.add_argument("--output", help="parent directory")
     i.add_argument("--policy", help="org policy YAML; default is discovery or none")
     i.add_argument("--force", action="store_true"); i.set_defaults(fn=cmd_init)
@@ -195,6 +197,9 @@ def main(argv=None):
     tg = sub.add_parser("targets", help="list compute targets and their capabilities")
     tg.add_argument("--file", help="targets.yaml; default is discovery or the example fleet")
     tg.set_defaults(fn=cmd_targets)
+    r = sub.add_parser("run", help="run the project entrypoint with metadata env vars")
+    r.add_argument("path", nargs="?", default=".")
+    r.set_defaults(fn=cmd_run)
     c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
     c.add_argument("path", nargs="?", default=".")
     c.set_defaults(fn=cmd_check, fix=False)

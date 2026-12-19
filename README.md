@@ -24,6 +24,20 @@ python3 -m pip install -e .
 # or, without a checkout:
 # python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@main"
 
+goldenpath init my-agent
+cd my-agent
+goldenpath run
+```
+
+That is the whole first run. Owner comes from `git config --global` (your
+account name if git has none), the cost center is `personal`, the environment is `dev`,
+and the template is `agent`. Init prints one next step and does not prompt.
+The agent prints `hello world` when MLflow is not installed, and logs the
+example run when it is.
+
+Set the metadata yourself when you want to:
+
+```bash
 goldenpath init churn-model --owner adam --cost-center CC-1042 \
     --environment dev --template ml-pipeline
 goldenpath validate churn-model
@@ -35,7 +49,9 @@ goldenpath deploy churn-model               # local Docker dry-run; add --apply 
 goldenpath targets                         # example fleet, or your targets.yaml
 goldenpath doctor churn-model --target rtx4070
 ```
-Omit flags and it prompts. Blank/invalid metadata is rejected — that's the point.
+An explicit blank or invalid value is rejected and nothing is written.
+`ml-pipeline` and `data-pipeline` import MLflow; install it in that project
+before `goldenpath run`.
 
 Generated project: `README.md`, `pyproject.toml`, `src/<pkg>/` (entry point +
 MLflow `tracking.py` that tags every run from `config/project.yaml` and logs

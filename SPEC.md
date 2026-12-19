@@ -29,8 +29,9 @@ cost and ownership data is clean from day one.
 
 ## MVP scope (v0.1, built)
 1. `goldenpath init <name>` — scaffold from one of three templates
-   (`ml-pipeline`, `agent`, `data-pipeline`), prompting/flagging for required
-   metadata and rejecting blanks/invalid values.
+   (`ml-pipeline`, `agent`, `data-pipeline`). Omitted metadata defaults to
+   owner from git config, cost center `personal`, environment `dev`, and
+   template `agent`. An explicit blank or invalid value is rejected.
 2. Generated project: README, `pyproject.toml`, src layout,
    `config/project.yaml` (single source of truth for metadata), MLflow
    tracking stub that tags every run from that file, Dockerfile with labels
@@ -77,9 +78,12 @@ managed-by=goldenpath`. Downstream cost tools group by `cost-center` /
 
 ## CLI commands
 ```
-goldenpath init <name> --owner <h> --cost-center <cc> --environment <env>
+goldenpath init <name> [--owner <h>] [--cost-center <cc>] [--environment <env>]
                        [--project <p>] [--template ml-pipeline|agent|data-pipeline]
                        [--description <d>] [--output <dir>] [--force]
+                       # defaults: git owner, personal, dev, template agent.
+                       # Prints one next-step line. No prompt.
+goldenpath run [path]          # run the generated entrypoint with GOLDENPATH_* set
 goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
 goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
@@ -90,8 +94,10 @@ goldenpath targets [--file path]       # list the registry; default is examples/
 goldenpath doctor [path] --target <name>
                            # fit check and port plan; does not connect or copy
 ```
-Missing required values are prompted for interactively; non-interactive runs
-fail loudly instead of guessing.
+Omitted init fields use those defaults. There is no prompt. An explicit blank
+or invalid value is rejected and nothing is written. `goldenpath run` executes
+`python -m <package>.main` from the project with the metadata env vars set.
+The default agent still exits 0 when MLflow is not installed.
 
 ## Template format
 Templates are directories discovered from the repo `templates/` folder and

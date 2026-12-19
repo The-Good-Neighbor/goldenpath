@@ -70,10 +70,22 @@ class TestCLI(unittest.TestCase):
             proj = str(Path(d)/"demo-agent")
             self.assertEqual(main(["validate",proj]), 0)
             self.assertEqual(main(["tags",proj,"--format","k8s"]), 0)
-    def test_init_rejects_missing_owner_noninteractive(self):
+    def test_init_omitted_fields_use_defaults(self):
+        from goldenpath.defaults import default_owner
         with tempfile.TemporaryDirectory() as d:
-            rc = main(["init","x-proj","--cost-center","CC-1","--environment","dev","--output",d])
+            rc = main(["init","x-proj","--output",d])
+            self.assertEqual(rc, 0)
+            meta = yaml.safe_load((Path(d)/"x-proj"/"config"/"project.yaml").read_text())
+            self.assertEqual(meta["owner"], default_owner())
+            self.assertEqual(meta["cost_center"], "personal")
+            self.assertEqual(meta["environment"], "dev")
+            self.assertEqual(meta["template"], "agent")
+            self.assertEqual(meta["project"], "x-proj")
+    def test_init_rejects_blank_owner(self):
+        with tempfile.TemporaryDirectory() as d:
+            rc = main(["init","x-proj","--owner"," ","--output",d])
             self.assertEqual(rc, 2)
+            self.assertFalse((Path(d)/"x-proj").exists())
     def test_init_rejects_blank_cost_center_noninteractive(self):
         with tempfile.TemporaryDirectory() as d:
             rc = main(["init","x-proj","--owner","adam","--cost-center"," ","--environment","dev","--output",d])

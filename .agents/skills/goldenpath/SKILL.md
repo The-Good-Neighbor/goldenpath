@@ -4,7 +4,7 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, or list targets for a goldenpath project, fix a policy or metadata
+  doctor, check, deploy, run, or list targets for a goldenpath project, fix a policy or metadata
   error, add a template, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
@@ -31,8 +31,9 @@ python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@
 Commands other than `targets` take the project directory, or `config/project.yaml`.
 
 ```bash
-goldenpath init <name> --owner <handle> --project <slug> \
-  --cost-center <id> --environment <env> --template <template>
+goldenpath init <name> [--owner <handle>] [--project <slug>] \
+  [--cost-center <id>] [--environment <env>] [--template <template>]
+goldenpath run [project]                      # python -m <package>.main
 goldenpath validate <project>
 goldenpath tags <project> --format all    # aws | mlflow | docker | k8s
 goldenpath doctor <project>               # report drift; change nothing
@@ -45,12 +46,16 @@ goldenpath doctor <project> --target <name>
                                           # fit check and port plan; no copy
 ```
 
-Omit a required init flag in a terminal and the CLI prompts. A
-non-interactive run with a blank required field exits 2 and writes nothing.
+Omitted init flags default to owner from `git config --global user.email`
+(then `user.name`, then the account name), cost center `personal`,
+environment `dev`, and template `agent`. A git name with spaces is skipped.
+Init prints one `Next:` line. There is no prompt. An explicit blank exits 2
+and writes nothing.
 
 | Command | 0 | non-zero |
 | --- | --- | --- |
-| `init` | project written | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
+| `init` | project written, one `Next:` line | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
+| `run` | the entrypoint exited 0 | the entrypoint's code. 1: metadata invalid. 2: yaml or `src/<package>/main.py` missing. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
@@ -137,6 +142,13 @@ Match the stderr line, then do that one thing.
   `~/.config/goldenpath/templates/` replaces the built-in, so a broken file
   there is enough. Fix or remove that directory. In a checkout,
   `templates/ml-pipeline/template.yaml` must exist.
+- **`run` printed `hello world`.** The default agent found no MLflow and
+  still finished. Install MLflow in that project to log the example run.
+  `ml-pipeline` and `data-pipeline` import MLflow and fail until it is
+  installed there, not in the goldenpath package.
+- **`error: entrypoint not found`.** `goldenpath run` looks for
+  `src/<name-with-underscores>/main.py`. The name in `config/project.yaml`
+  is the package name. Do not point `run` at a file that is not a project.
 - **`error: invalid metadata` on init (exit 2), and no directory.** Read the
   bullet. Blank field, slug, environment, template, or a policy rule. Fix
   the flag or the policy. Do not create the project by hand to get past it.

@@ -22,3 +22,8 @@ First public cut. Not published to PyPI.
   `./goldenpath-policy.yaml`) can require extra fields and restrict
   environments, templates, cost centers, and project names. No policy file
   leaves validation unchanged.
+- `init` with only a name uses defaults: owner from git config, cost center
+  `personal`, environment `dev`, template `agent`. It prints one next-step
+  line and does not prompt. An explicit blank is still rejected.
+- `run` executes the generated entrypoint with `GOLDENPATH_*` set. The
+  default agent still runs when MLflow is not installed.
