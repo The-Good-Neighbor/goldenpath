@@ -66,7 +66,7 @@ One metadata record → many dialects, all derived, never hand-edited:
 | System | Format | Example |
 |---|---|---|
 | AWS/Azure/GCP tags | `goldenpath:<field>` keys | `goldenpath:cost-center=CC-1042` |
-| MLflow run tags | same keys on every run | set in generated `tracking.py` |
+| MLflow run tags | same keys on every run | set in generated `tracking.py`. Each run also logs params `git_commit`, `template`, and `template_version`. |
 | Docker/OCI labels | `goldenpath.<field>` | `LABEL goldenpath.owner="adam"` |
 | Kubernetes labels | `goldenpath/<field>`, values sanitized to ≤63 chars | `goldenpath/environment: dev` |
 | CI env vars | `GOLDENPATH_<FIELD>` | in generated workflow |
@@ -129,7 +129,7 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
 2. **First template priority:** which of ml-pipeline / agent / data-pipeline
    gets depth first (it's the demo and the daily driver)?
 3. **First cloud target** for `deploy`: AWS, GCP, Azure, or local/Docker only?
-4. MLflow: local file store default vs assume a shared tracking server?
+4. **MLflow (decided 2026-12-19):** local file store `file:./mlruns` is the default. `MLFLOW_TRACKING_URI` overrides it. No shared server is assumed. MLflow 3 refuses that file store unless `MLFLOW_ALLOW_FILE_STORE` is set; generated `tracking.py` sets it when the variable is unset.
 5. Publish under personal GitHub or a new org (affects future open-core)?
 
 ## Definition of done (v0.1)

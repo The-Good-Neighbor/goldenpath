@@ -28,7 +28,8 @@ goldenpath doctor churn-model --fix        # rewrite those files; never edits pr
 Omit flags and it prompts. Blank/invalid metadata is rejected — that's the point.
 
 Generated project: `README.md`, `pyproject.toml`, `src/<pkg>/` (entry point +
-MLflow `tracking.py` that tags every run from `config/project.yaml`),
+MLflow `tracking.py` that tags every run from `config/project.yaml` and logs
+the git commit, template name, and template version),
 `config/project.yaml` (metadata source of truth), `Dockerfile` (labels from
 metadata), `.github/workflows/ci.yml`, `.gitignore`, smoke test.
 

@@ -11,6 +11,8 @@ variables:
   description:
     default: ""
   pkg: {}
+  template_version:
+    default: "0.1.0"
 files:
   - src: README.md.tpl
     dest: README.md
