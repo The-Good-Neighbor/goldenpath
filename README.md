@@ -65,8 +65,12 @@ goldenpath targets                         # example fleet, or your targets.yaml
 goldenpath doctor churn-model --target rtx4070
 ```
 An explicit blank or invalid value is rejected and nothing is written.
-`ml-pipeline` and `data-pipeline` import MLflow; install it in that project
-before `goldenpath run`.
+`ml-pipeline` and `data-pipeline` import MLflow on the same interpreter that
+runs `goldenpath`. Init says so. Install it there before `goldenpath run`.
+Those two templates do not create a virtualenv and do not install
+`pyproject.toml`. If that import is missing, the entrypoint prints the same
+next step instead of a traceback. The goldenpath package does not depend on
+MLflow. The `agent` template still runs without it.
 
 Generated project: `README.md`, `pyproject.toml`, `src/<pkg>/` (entry point +
 MLflow `tracking.py` that tags every run from `config/project.yaml` and logs

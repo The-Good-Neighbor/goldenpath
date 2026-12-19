@@ -27,6 +27,10 @@ First public cut. Not published to PyPI.
   line and does not prompt. An explicit blank is still rejected.
 - `run` executes the generated entrypoint with `GOLDENPATH_*` set. The
   default agent still runs when MLflow is not installed.
+- `init` of `ml-pipeline` or `data-pipeline` says MLflow has to be importable
+  on this interpreter before run. A missing import prints that same next
+  step instead of a traceback. The goldenpath package does not depend on
+  MLflow.
 - `targets discover` probes this machine and merges it into `targets.yaml`.
   Other entries are kept. No other host is contacted.
 - `ui` serves a local page on 127.0.0.1 to list and create projects, edit

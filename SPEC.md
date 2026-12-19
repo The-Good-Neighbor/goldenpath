@@ -109,6 +109,9 @@ Omitted init fields use those defaults. There is no prompt. An explicit blank
 or invalid value is rejected and nothing is written. `goldenpath run` executes
 `python -m <package>.main` from the project with the metadata env vars set.
 The default agent still exits 0 when MLflow is not installed.
+`ml-pipeline` and `data-pipeline` do not. Their init line says MLflow has to
+be importable on this interpreter before run, and a missing import prints
+that same next step instead of a traceback.
 
 ## Template format
 Templates are directories discovered from the repo `templates/` folder and

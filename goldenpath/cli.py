@@ -50,8 +50,19 @@ def cmd_init(a):
         return 2
     print(f"Created {dest} ({meta['template']}) with {len(written)} files:")
     [print(f"  {w}") for w in written]
-    print(f"Next: cd {shlex.quote(str(dest))} && goldenpath run")
+    print(_next_run(dest, meta["template"]))
     return 0
+
+def _next_run(dest, template):
+    """One next step. The two MLflow templates do not run until that interpreter has it."""
+    run = f"cd {shlex.quote(str(dest))} && goldenpath run"
+    if template in ("ml-pipeline", "data-pipeline"):
+        exe = shlex.quote(sys.executable)
+        return (
+            "Next: MLflow has to be importable on this interpreter before run. "
+            f"{exe} -m pip install mlflow && {run}"
+        )
+    return f"Next: {run}"
 
 def _load(path):
     p = Path(path)

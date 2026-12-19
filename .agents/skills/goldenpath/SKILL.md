@@ -168,9 +168,14 @@ Match the stderr line, then do that one thing.
   if those other names should stay; discover then refreshes this machine
   and leaves the rest. It does not SSH.
 - **`run` printed `hello world`.** The default agent found no MLflow and
-  still finished. Install MLflow in that project to log the example run.
-  `ml-pipeline` and `data-pipeline` import MLflow and fail until it is
-  installed there, not in the goldenpath package.
+  still finished. Install MLflow on that same interpreter to log the example
+  run. Do not add it to the goldenpath package.
+- **`Next: MLflow has to be importable on this interpreter before run.`**
+  This was `ml-pipeline` or `data-pipeline`. `goldenpath run` uses the
+  interpreter that installed goldenpath. It does not create a virtualenv
+  and it does not install `pyproject.toml`. Run the `pip install mlflow`
+  command on that interpreter, then `goldenpath run`. The entrypoint prints
+  this instead of a traceback.
 - **`error: entrypoint not found`.** `goldenpath run` looks for
   `src/<name-with-underscores>/main.py`. The name in `config/project.yaml`
   is the package name. Do not point `run` at a file that is not a project.
