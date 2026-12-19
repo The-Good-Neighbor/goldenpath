@@ -4,6 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import yaml
 from goldenpath.cli import main
+from goldenpath.run import run_project
 
 LINES = 'print("line one")\nprint("line two")\n'
 CHANGED = 'print("line one")\nprint("line changed")\n'
@@ -110,6 +111,7 @@ class TestStdoutRecord(unittest.TestCase):
             combined = proc.stdout + proc.stderr
             self.assertEqual(proc.returncode, 0, combined)
             self.assertIn("hello world", combined)
+            self.assertNotIn("gpu_used", combined)
             self.assertFalse((project / "records").exists())
             self.assertNotIn("Traceback", combined)
 
@@ -222,6 +224,85 @@ class TestStdoutRecord(unittest.TestCase):
                 code = main(["run", str(project)])
             self.assertEqual(code, 1)
             self.assertIn("entry must be a command string", err.getvalue())
+            self.assertFalse((project / "records").exists())
+
+    def test_entry_cwd_is_where_a_sibling_import_resolves(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / "home"
+            home.mkdir()
+            with self._patch(home):
+                code = main(["init", "wrapped", "--owner", "adam",
+                             "--template", "ml-pipeline", "--output", d])
+            self.assertEqual(code, 0)
+            project = Path(d) / "wrapped"
+            side = project / "side"
+            side.mkdir()
+            (side / "helper.py").write_text('TOKEN = "side-helper"\n')
+            script = project / "src" / "wrapped" / "main.py"
+            before = script.read_bytes()
+            command = 'python -c "import helper; print(helper.TOKEN)"'
+            self._meta(project, stdout_record=True, entry=command)
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                self.assertEqual(main(["check", str(project)]), 0)
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    missed = main(["run", str(project)])
+            self.assertNotEqual(missed, 0, out.getvalue() + err.getvalue())
+            self.assertNotIn("side-helper", out.getvalue())
+            self._meta(project, entry_cwd="side")
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                self.assertEqual(script.read_bytes(), before)
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["run", str(project)])
+            text = out.getvalue() + err.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("side-helper", out.getvalue())
+            saved = (project / "records" / "stdout.txt").read_text()
+            self.assertEqual(saved, "side-helper\n")
+            self._meta(project, entry_cwd=str(side.resolve()))
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["run", str(project)])
+            self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+            self.assertIn("record: unchanged", out.getvalue())
+
+    def test_entry_cwd_must_be_a_directory_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, entry_cwd=1)
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 1)
+            self.assertIn("entry_cwd must be a directory path", err.getvalue())
+            self.assertFalse((project / "records").exists())
+
+    def test_a_missing_entry_cwd_fails_when_the_command_runs(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / "home"
+            home.mkdir()
+            with self._patch(home):
+                code = main(["init", "wrapped", "--owner", "adam",
+                             "--template", "ml-pipeline", "--output", d])
+            self.assertEqual(code, 0)
+            project = Path(d) / "wrapped"
+            script = project / "src" / "wrapped" / "main.py"
+            before = script.read_bytes()
+            self._meta(
+                project,
+                entry='python -c "print(\'line one\')"',
+                entry_cwd="missing-dir",
+            )
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home):
+                self.assertEqual(main(["check", str(project)]), 0)
+                self.assertEqual(script.read_bytes(), before)
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = run_project(project, capture=True)
+            self.assertEqual(code, 2, out.getvalue() + err.getvalue())
+            self.assertIn("could not run entry", err.getvalue())
             self.assertFalse((project / "records").exists())
 
     def _patch(self, home):

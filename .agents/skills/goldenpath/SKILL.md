@@ -71,7 +71,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | Command | 0 | non-zero |
 | --- | --- | --- |
 | `init` | project written, one `Next:` line | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
-| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`, a bad `entry`, or `device_class: cpu` with `needs: [cuda]`. Also 1 when a recorded run exits 0 and writes no stdout. 2: yaml or `src/<package>/main.py` missing, or the target name is not in the registry. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
+| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. `device_class: cpu` prints that this run is cpu and the GPU is not used. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`, a bad `entry`, a bad `entry_cwd`, or `device_class: cpu` with `needs: [cuda]`. Also 1 when a recorded run exits 0 and writes no stdout. 2: yaml or `src/<package>/main.py` missing, or the target name is not in the registry. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
@@ -102,14 +102,21 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
-and `entry` are optional and are checked when present. A `cpu` job cannot
-also need `cuda`. `stdout_record` must be true or false. When it is true,
+`entry`, and `entry_cwd` are optional and are checked when present. A `cpu`
+job cannot also need `cuda`. On `run`, `device_class: cpu` prints
+`device_class: cpu`, `gpu_used: false`, and `This cpu job runs on this
+machine.`, including when no target is named. A CPU job is not described as
+a GPU run. Those lines are not stored in `records/stdout.txt`. They do not
+stop the run. `stdout_record` must be true or false. When it is true,
 `run` saves stdout to `records/stdout.txt` and prints a diff. It does not
 use MLflow. `entry` is a command string. The `ml-pipeline` entrypoint runs
 it without a shell and writes the captured stdout back. A leading `python`
 or `python3` means this interpreter. No `entry` prints `entry: not set`.
-That template does not log a dummy metric and does not require MLflow.
-`data-pipeline` still does.
+Optional `entry_cwd` is that command's working directory. A relative path
+is relative to the project. An absolute path is used as given. With no
+`entry_cwd`, the command runs in the project directory. `check` does not
+look for the directory. That template does not log a dummy metric and does
+not require MLflow. `data-pipeline` still does.
 
 - `name` and `project`: lowercase slug, 2–63 characters, `[a-z0-9][a-z0-9_-]*`.
 - `owner`: handle or email, no spaces.
@@ -221,6 +228,15 @@ Match the stderr line, then do that one thing.
   `goldenpath run`. The template writes that command's stdout back. It
   does not need MLflow, and it does not log `accuracy=1.0`. An already
   generated project keeps its old `main.py` until that file is edited.
+- **A command run by `entry` cannot import a module that sits beside the
+  script.** Set `entry_cwd` to that directory. A relative path is relative
+  to the project. The command is not a shell, so `cd` in the command string
+  does not change the directory. An already generated `main.py` keeps
+  running in the project directory until that file is replaced.
+- **`device_class: cpu` and `gpu_used: false`.** The project set
+  `device_class: cpu`. This run is on this machine and did not use a GPU.
+  The lines are not stored in `records/stdout.txt`. A named GPU target still
+  prints that its GPU stays idle. Neither line stops the run or copies a file.
 - **`Next: MLflow has to be importable on this interpreter before run.`**
   This was `data-pipeline`. `goldenpath run` uses the interpreter that
   installed goldenpath. It does not create a virtualenv and it does not

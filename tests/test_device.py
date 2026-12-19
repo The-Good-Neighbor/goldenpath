@@ -143,6 +143,8 @@ class TestDeviceAndData(unittest.TestCase):
             self.assertNotIn("port:", saved)
             self.assertNotIn("stays idle", saved)
             self.assertNotIn("sample_set", saved)
+            self.assertNotIn("this machine", saved)
+            self.assertIn("This cpu job runs on this machine.", out)
 
     def test_captured_run_shows_the_plan_before_the_output(self):
         with tempfile.TemporaryDirectory() as d:
@@ -157,6 +159,35 @@ class TestDeviceAndData(unittest.TestCase):
             self.assertEqual(code, 0, text + err.getvalue())
             self.assertLess(text.find("stays idle"), text.find("ran locally"))
             self.assertFalse((project / "records").exists())
+
+    def test_cpu_without_a_target_is_not_a_gpu_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._project(d)
+            self._meta(project, device_class="cpu", stdout_record=True)
+            self._entry(project, MARKER + "print('ran locally')\n")
+            code, out, err = self._run(project, home, [])
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("device_class: cpu", out)
+            self.assertIn("gpu_used: false", out)
+            self.assertIn("This cpu job runs on this machine.", out)
+            self.assertNotIn("port:", out)
+            self.assertNotIn("stays idle", out)
+            self.assertTrue((project / "ran.txt").is_file())
+            saved = (project / "records" / "stdout.txt").read_text()
+            self.assertEqual(saved, "ran locally\n")
+            self.assertNotIn("gpu_used", saved)
+            self.assertNotIn("this machine", saved)
+
+    def test_cuda_without_a_target_is_not_called_a_cpu_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._project(d)
+            self._meta(project, device_class="cuda")
+            self._entry(project)
+            code, out, err = self._run(project, home, [])
+            self.assertEqual(code, 0, out + err)
+            self.assertNotIn("gpu_used", out)
+            self.assertNotIn("This cpu job", out)
+            self.assertTrue((project / "ran.txt").is_file())
 
     def test_a_name_with_no_needs_still_runs(self):
         with tempfile.TemporaryDirectory() as d:

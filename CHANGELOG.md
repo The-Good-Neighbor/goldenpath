@@ -43,6 +43,13 @@ First public cut. Not published to PyPI.
 - `ml-pipeline` reads `entry` from `config/project.yaml`, runs that command,
   and writes its stdout back. It does not log `accuracy=1.0` and it does
   not ask for MLflow first. No `entry` prints `entry: not set`.
+  Optional `entry_cwd` is the command's working directory. A relative path
+  is relative to the project. With no `entry_cwd`, the command runs in the
+  project directory.
+- `device_class: cpu` prints `gpu_used: false` and `This cpu job runs on
+  this machine.` on the local run, including when no target is named. Those
+  lines are not part of `records/stdout.txt`. A CPU job is not described as
+  a GPU run. The fit plan is unchanged, and the run is not refused.
 - `targets discover` probes this machine and merges it into `targets.yaml`.
   Other entries are kept. No other host is contacted.
 - `targets onboard` detects this machine, Docker, loopback model ports, SSH

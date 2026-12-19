@@ -400,3 +400,23 @@ metric. No entry prints entry: not set. Generated projects ignore records/.
 Removing that gitignore line is the opt-in to commit the file.
 The command stays in the project file. The public repo does not contain it.
 ```
+
+Ticket K — entry has a working directory, and a cpu job is not a gpu run:
+```
+Optional entry_cwd in config/project.yaml is the working directory for the
+ml-pipeline entry command. A relative path is relative to the project. An
+absolute path is used as given. No entry_cwd keeps the project directory.
+entry_cwd must be a directory path when it is set. check does not look for
+that directory. A missing directory fails when the command runs. The command
+is still not a shell.
+device_class: cpu is printed on the local run, including when no target is
+named: device_class: cpu, gpu_used: false, and that this cpu job runs on
+this machine. A cpu job is not described as a gpu run. Those lines are not
+part of records/stdout.txt. They do not stop the run, do not copy, and do
+not replace the fit plan. A cpu job aimed at a GPU target still prints that
+the GPU stays idle. check still does not read main.py.
+Tests: a command that imports a sibling fails from the project directory and
+succeeds when entry_cwd is that directory; a non-string entry_cwd fails
+validation; a cpu project with no target prints gpu_used: false and still
+runs; that line is not in the record.
+```

@@ -6,14 +6,27 @@ from pathlib import Path
 
 import yaml
 
-def _command(root):
+def _meta(root):
     meta = yaml.safe_load((root / "config" / "project.yaml").read_text()) or {}
     if not isinstance(meta, dict):
-        return ""
+        return {}
+    return meta
+
+def _command(meta):
     entry = meta.get("entry")
     if not isinstance(entry, str):
         return ""
     return entry.strip()
+
+def _workdir(root, meta):
+    """Relative entry_cwd is inside the project. Absolute is used as given."""
+    raw = meta.get("entry_cwd")
+    if not isinstance(raw, str) or not raw.strip():
+        return root
+    path = Path(raw.strip())
+    if not path.is_absolute():
+        path = root / path
+    return path
 
 def _argv(command):
     argv = shlex.split(command)
@@ -26,12 +39,15 @@ def _argv(command):
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    command = _command(root)
+    meta = _meta(root)
+    command = _command(meta)
     if not command:
         print("entry: not set")
         return 0
     try:
-        proc = subprocess.run(_argv(command), cwd=root, capture_output=True, text=True)
+        proc = subprocess.run(
+            _argv(command), cwd=_workdir(root, meta), capture_output=True, text=True,
+        )
     except OSError as exc:
         print(f"error: could not run entry: {exc}", file=sys.stderr)
         return 2

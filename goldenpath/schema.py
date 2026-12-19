@@ -65,6 +65,10 @@ def _check_compute(meta, errors):
         value = meta.get("entry")
         if not isinstance(value, str) or not value.strip():
             errors.append("entry must be a command string")
+    if "entry_cwd" in meta:
+        value = meta.get("entry_cwd")
+        if not isinstance(value, str) or not value.strip():
+            errors.append("entry_cwd must be a directory path")
     wants_endpoint = device == "model_endpoint" or (
         isinstance(needs, list) and "model_endpoint" in needs
     )

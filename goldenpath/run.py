@@ -28,6 +28,8 @@ def run_project(path, capture=False, record=False, target=None):
     target names a registry entry. --target wins over compute_target. The fit
     plan is printed, then the entrypoint runs on this machine. Nothing is copied.
     An unknown name exits 2 before the entrypoint. A fit error does not.
+    device_class cpu also prints that this run is cpu and the GPU is not used.
+    That line is not part of the stdout record.
     """
     root, config = _locate(path)
     if not config.is_file():
@@ -60,6 +62,7 @@ def run_project(path, capture=False, record=False, target=None):
         fit = _show_plan(meta, named)
         if fit:
             return fit
+    _describe_local_cpu(meta)
     env = os.environ.copy()
     env.update(_expected_env(meta))
     src = str(root / "src")
@@ -90,6 +93,19 @@ def run_project(path, capture=False, record=False, target=None):
         if proc.returncode == 0 and not stdout.strip():
             return 1
     return proc.returncode
+
+
+def _describe_local_cpu(meta):
+    """Say this process is a cpu job. A named GPU target is not what ran.
+
+    Printed before the entrypoint, so it is not part of records/stdout.txt.
+    It does not refuse the run and it does not copy.
+    """
+    if meta.get("device_class") != "cpu":
+        return
+    print("device_class: cpu")
+    print("gpu_used: false")
+    print("This cpu job runs on this machine.")
 
 
 def _named_target(meta, target):

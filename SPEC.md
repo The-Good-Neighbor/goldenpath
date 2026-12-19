@@ -126,7 +126,11 @@ instead of a traceback. `ml-pipeline` reads an optional `entry` command from
 stdout and stderr back. A leading `python` or `python3` is this interpreter.
 No `entry` prints `entry: not set` and exits 0. It does not log a dummy
 metric and it does not require MLflow. `entry` must be a command string when
-it is set.
+it is set. Optional `entry_cwd` is the command's working directory. A
+relative path is relative to the project. An absolute path is used as given.
+With no `entry_cwd`, the command runs in the project directory. `entry_cwd`
+must be a directory path when it is set. `check` does not look for that
+directory. A missing directory fails when the command runs.
 `stdout_record: true`, or `goldenpath run --record`, writes the entrypoint's
 stdout to `records/stdout.txt` and prints a diff against the previous file.
 The first run prints `record: wrote records/stdout.txt`. The same bytes print
@@ -141,6 +145,11 @@ commit the file. A zero exit with no stdout prints
 `--target`, or `compute_target`, prints the fit plan before the entrypoint.
 The plan is not part of `records/stdout.txt`. An unknown name exits 2 and
 the entrypoint does not start. A fit error does not stop the local run.
+`device_class: cpu` is printed on that local run even when no target is
+named: `device_class: cpu`, `gpu_used: false`, and `This cpu job runs on
+this machine.` A CPU job is not described as a GPU run. Those lines are not
+part of the stdout record. They do not stop the run and they do not copy.
+A named GPU target still prints that its GPU stays idle.
 
 ## Template format
 Templates are directories discovered from the repo `templates/` folder and

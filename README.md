@@ -82,6 +82,9 @@ of a traceback. `ml-pipeline` does not need MLflow to run. Set `entry` in
 `config/project.yaml` to the command that already prints. The generated
 entrypoint runs that command and writes its stdout back. It does not log a
 dummy metric. With no `entry`, it prints `entry: not set` and exits 0.
+Optional `entry_cwd` is that command's working directory. A relative path
+is relative to the project. An absolute path is used as given. With no
+`entry_cwd`, the command runs in the project directory.
 The goldenpath package does not depend on MLflow. The `agent` template
 still runs without it.
 
@@ -161,7 +164,11 @@ this version. `goldenpath run --target <name>`, or a `compute_target` in the
 project file, prints that same plan and then runs on this machine. `--target`
 wins when both are set. A fit problem is printed and does not stop the local
 run. An unknown name exits 2 and does not run. The run does not copy the
-binding and does not refuse a machine that lacks the file. AWS is separate:
+binding and does not refuse a machine that lacks the file. A project with
+`device_class: cpu` prints `gpu_used: false` and `This cpu job runs on this
+machine.` before the entrypoint, including when no target is named. That
+line is not part of `records/stdout.txt`. A CPU job is not described as a
+GPU run. A named GPU target still prints that its GPU stays idle. AWS is separate:
 `goldenpath connect aws`, then `goldenpath deploy --target aws`.
 
 When `compute_target` is set, `goldenpath tags` adds `goldenpath:compute-target`
