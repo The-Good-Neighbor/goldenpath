@@ -82,6 +82,19 @@ Free and Apache-2.0: CLI, templates, schema, validators, tag propagation.
 Planned paid hosted control plane: org registry, policy enforcement, SSO,
 audit, template drift detection, cost-dashboard integrations. See `SPEC.md`.
 
+## Agent skill
+
+Agents that scaffold, validate, or debug a project should read
+[`.agents/skills/goldenpath/SKILL.md`](.agents/skills/goldenpath/SKILL.md)
+before editing metadata or tags. That file is the context starter: install,
+commands, exit codes, and what to do with a doctor, policy, deploy, or
+MLflow failure.
+
+Grok, Cursor, Codex, and other agents that scan `.agents/skills/` load it
+from a checkout of this repo. Claude Code does not scan that directory, so
+`.claude/skills/goldenpath` is a link to the same folder. Grok also sees
+`.grok/skills/goldenpath`, the same link. Invoke it with `/goldenpath`.
+
 ## Develop
 ```bash
 python3 -m unittest discover -s tests -v
