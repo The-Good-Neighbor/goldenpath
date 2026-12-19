@@ -4,7 +4,7 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, or deploy a goldenpath project, fix a policy or metadata
+  doctor, check, deploy, or list targets for a goldenpath project, fix a policy or metadata
   error, add a template, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
@@ -28,7 +28,7 @@ python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@
 
 ## What to run
 
-All commands take the project directory, or `config/project.yaml`.
+Commands other than `targets` take the project directory, or `config/project.yaml`.
 
 ```bash
 goldenpath init <name> --owner <handle> --project <slug> \
@@ -40,6 +40,9 @@ goldenpath doctor <project> --fix         # rewrite derived files only
 goldenpath check <project>                # validate, then doctor; no rewrite
 goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
+goldenpath targets                        # list the fleet; no connection
+goldenpath doctor <project> --target <name>
+                                          # fit check and port plan; no copy
 ```
 
 Omit a required init flag in a terminal and the CLI prompts. A
@@ -53,6 +56,8 @@ non-interactive run with a blank required field exits 2 and writes nothing.
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | both passed | the validate code, otherwise the doctor code. Never rewrites. |
 | `deploy` | dry-run plan, or containers created | 2: bad metadata, unknown target, or no Dockerfile. Docker's own code if `--apply` fails. |
+| `targets` | fleet printed | 2: the targets file is missing or invalid. |
+| `doctor --target` | drift result, then the fit plan | 1: this target cannot start the job. 2: the name is not in the registry. Nothing is copied. |
 
 `--dry-run` is the default. Passing both `--dry-run` and `--apply` exits 2.
 `check` has no `--policy` flag. `init` and `validate` do. `check` still
@@ -67,7 +72,9 @@ After a change, run `goldenpath check <project>`. In this repo, run
 Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 `template`. `description` is optional. `init` writes only those keys. Add any
 other key by editing `config/project.yaml` afterward. `validate` leaves
-unknown keys in place.
+unknown keys in place. `compute_target`, `needs` (`cuda` or
+`model_endpoint`), `device_class`, `weights_gb`, and `data` are optional
+and are checked when present. A `cpu` job cannot also need `cuda`.
 
 - `name` and `project`: lowercase slug, 2–63 characters, `[a-z0-9][a-z0-9_-]*`.
 - `owner`: handle or email, no spaces.
@@ -89,6 +96,8 @@ not rendered that way. It is a PyYAML dump, so quoting stays exact.
 ## Tags
 
 `goldenpath tags` prints seven entries. `managed-by` is always `goldenpath`.
+An eighth, `goldenpath:compute-target`, is printed only when `compute_target`
+is set.
 
 | Format | Shape |
 | --- | --- |
@@ -97,8 +106,8 @@ not rendered that way. It is a PyYAML dump, so quoting stays exact.
 | docker | `LABEL goldenpath.owner="adam"` (colon becomes a dot) |
 | k8s | `goldenpath/owner: adam`. The name key is `goldenpath/name`, not `app.kubernetes.io/name`. Characters outside `[A-Za-z0-9_.-]` become `-`, and the value is cut at 63 characters. `adam@example.com` becomes `adam-example.com`. |
 
-Deploy uses the same seven values as Docker labels on **both** `docker build`
-and `docker run`. Image: `goldenpath-<project>:<environment>`. Container:
+Deploy puts every tag from that map on **both** `docker build` and
+`docker run`. Image: `goldenpath-<project>:<environment>`. Container:
 `goldenpath-<project>-<environment>`. An `agent` template is a detached
 service. `ml-pipeline` and `data-pipeline` are `--rm` jobs.
 

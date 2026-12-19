@@ -86,6 +86,9 @@ goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 goldenpath check [path]        # validate, then doctor; non-zero if either fails
 goldenpath deploy [path] [--target local-docker] [--apply]
                            # dry-run unless --apply; builds and runs the container
+goldenpath targets [--file path]       # list the registry; default is examples/targets.yaml
+goldenpath doctor [path] --target <name>
+                           # fit check and port plan; does not connect or copy
 ```
 Missing required values are prompted for interactively; non-interactive runs
 fail loudly instead of guessing.
@@ -165,12 +168,16 @@ Design consequences:
 1. **Target registry** (`targets.yaml`, user-level, not per-project): named
    targets with type (`local-mac`, `dgx`, `windows-gpu`, `pi`, `cloud-aws`, ...),
    host/endpoint, capabilities (gpu, unified_memory_gb, arch), and labels.
-   Projects declare `compute_target` + required capabilities in
-   `config/project.yaml`; `goldenpath deploy` resolves and validates fit.
+   Projects declare `compute_target` and `needs` in `config/project.yaml`.
+   Both are optional. When present they are validated. `goldenpath targets`
+   lists the registry. `goldenpath doctor --target` checks fit and prints
+   the port plan. It does not connect, copy data, or deploy. Example fleet:
+   `examples/targets.yaml`.
 2. **Capability-based placement**: templates declare needs (e.g.
    `needs: [cuda]`, `min_memory_gb: 32`, `model_endpoint: true`); the CLI
-   refuses or warns when the chosen target cannot satisfy them — same
-   validation philosophy as metadata tags.
+   reports when the chosen target cannot satisfy a need the job actually
+   has. A job that does not need CUDA still ports onto a GPU box. See
+   Addendum 4.
 3. **Model endpoints as resources**: LLM endpoints (DGX Spark today, cloud
    APIs tomorrow) get the same metadata/tags as any resource, so agent cost
    and usage attribute to project/owner/cost_center. Local inference cost is
@@ -246,6 +253,40 @@ Generic pattern (clean-room): a production deploy is composed, not monolithic.
 - **Multi-container / sidecars**: a service module can declare sidecar
   containers (proxy, VPN client, log shipper) as sub-modules with their own
   tags and resource limits.
+
+## Addendum 4 (2026-12-19): porting a job
+
+Changing the target is how an experiment moves. The harness does the move.
+It does not block the move because the destination is a different kind of machine.
+
+Two fields sit on the job, next to `compute_target`:
+
+1. **Device class.** `cpu`, `cuda`, or `model_endpoint`. This records what the
+   job uses. A CPU job is allowed on a GPU box. The port runs it there and
+   records that the GPU was not used. A CUDA job runs on a target that has a
+   GPU. A model endpoint runs on a target that can hold `weights_gb`.
+   Discrete cards publish `capabilities.gpu_memory_gb`. A unified-memory
+   host publishes `capabilities.unified_memory_gb`, and that number is the
+   budget when `gpu_memory_gb` is absent.
+2. **Data binding.** Named inputs with a host and a path (`equities_lake` on
+   `local-mac`). `goldenpath doctor --target <name>` prints each binding
+   that would be synced and whether the job starts. This version does not
+   copy files or open a connection. The printed plan is the port.
+
+Fit is reported per target, not as a ban on porting:
+
+- A CPU correlation bound to a lake on the dev machine ports to the RTX 4070
+  by syncing the lake and running there. The 4070 stays idle unless the
+  device class is `cuda`.
+- A model endpoint whose weight file is larger than the target GPU does not
+  start on that target. The message names both sizes. The same job starts
+  on a target that fits, or with a smaller checkpoint.
+- A CUDA job aimed at a machine with no GPU does not start there. The message
+  says to pick a target with a GPU, or to set the device class to `cpu`.
+
+The agent runner's wall clock is not a compute target. A 180-second tool kill
+on the dev machine is fixed by the runner timeout or a faster job. Porting
+does not raise that clock.
 
 ## Decisions log
 - 2026-12-19: Terraform-only engine at launch; pluggable IaC later for

@@ -30,8 +30,14 @@ def _locate(path):
         return root, p
     return p, p / "config" / "project.yaml"
 
+def _env_keys(meta):
+    keys = list(ENV_KEYS)
+    if isinstance(meta.get("compute_target"), str) and meta["compute_target"].strip():
+        keys.append("GOLDENPATH_COMPUTE_TARGET")
+    return keys
+
 def _expected_env(meta):
-    return {
+    env = {
         "GOLDENPATH_NAME": str(meta["name"]),
         "GOLDENPATH_PROJECT": str(meta["project"]),
         "GOLDENPATH_OWNER": str(meta["owner"]),
@@ -40,6 +46,9 @@ def _expected_env(meta):
         "GOLDENPATH_TEMPLATE": str(meta["template"]),
         "GOLDENPATH_MANAGED_BY": "goldenpath",
     }
+    if isinstance(meta.get("compute_target"), str) and meta["compute_target"].strip():
+        env["GOLDENPATH_COMPUTE_TARGET"] = meta["compute_target"].strip()
+    return env
 
 def _unquote(value):
     value = value.strip()
@@ -156,7 +165,7 @@ def _check_env(text, meta):
     found = _env_map(text)
     expected = _expected_env(meta)
     drifts = []
-    for key in ENV_KEYS:
+    for key in _env_keys(meta):
         value = expected[key]
         if key not in found:
             drifts.append((f"{key}: {value}", "(missing)"))
@@ -174,7 +183,7 @@ def _fix_ci(text, meta):
     indent = "  "
     if idxs:
         indent = re.match(r"(\s*)", lines[idxs[0]]).group(1)
-    block = [f"{indent}{key}: {expected[key]}\n" for key in ENV_KEYS]
+    block = [f"{indent}{key}: {expected[key]}\n" for key in _env_keys(meta)]
     if not idxs:
         for i, line in enumerate(lines):
             if line.strip() == "env:":

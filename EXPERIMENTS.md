@@ -19,6 +19,11 @@ H: same project runs unchanged on laptop, homelab GPU box, and cloud.
 Method: one agent-service + one data-pipeline; deploy to Mac Studio,
 DGX/4070 box, Fargate-style cloud target; only target/profile changes.
 Pass: zero code/config edits beyond target selection; outputs match.
+A CPU job bound to a local dataset runs on another machine after goldenpath
+syncs that dataset. The run record names the device class, so a GPU box is
+not reported as having run a CPU job on the GPU. A model-endpoint job whose
+weights exceed the target GPU does not start there; the message names both
+sizes, and the same job starts on a target that fits.
 
 ## E4 Onboarding accuracy
 H: detection + prompt series produces a correct target registry.

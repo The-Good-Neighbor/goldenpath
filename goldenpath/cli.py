@@ -8,6 +8,7 @@ from .templates import TemplateError, template_names
 from .doctor import doctor
 from .deploy import run_deploy
 from .policy import PolicyError, discover_policy, enforce_policy
+from .targets import TargetError, assess, discover_targets, format_plan, format_registry
 
 def _prompt(label, choices=None):
     suffix = f" [{'/'.join(choices)}]" if choices else ""
@@ -88,6 +89,33 @@ def cmd_tags(a):
         print(format_tags(meta, fmt))
     return 0
 
+def _fit_target(path, target_name):
+    """Print a fit plan. Does not connect or copy. Returns an exit code."""
+    try:
+        meta = _load(path)
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        registry = discover_targets()
+    except TargetError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    target = registry.get(target_name)
+    if target is None:
+        known = ", ".join(registry)
+        print(f"error: target {target_name!r} is not in the registry. known: {known}",
+              file=sys.stderr)
+        return 2
+    errors, plan = assess(meta, target)
+    for item in errors:
+        print(f"error: {item}", file=sys.stderr)
+    if plan is not None:
+        print(format_plan(plan))
+    elif not errors:
+        print(f"{target_name} satisfies {meta.get('name', path)}. No needs are declared.")
+    return 1 if errors else 0
+
 def cmd_doctor(a):
     code, drift, errors, fixed, name = doctor(a.path, fix=a.fix)
     for line in errors:
@@ -96,9 +124,22 @@ def cmd_doctor(a):
         print(line)
     for rel in fixed:
         print(f"fixed {rel}")
+    target_name = getattr(a, "target", None)
+    if target_name and code != 2:
+        fit_code = _fit_target(a.path, target_name)
+        code = code or fit_code
     if code == 0 and name:
         print(f"OK: {name}")
     return code
+
+def cmd_targets(a):
+    try:
+        registry = discover_targets(getattr(a, "file", None))
+    except TargetError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    print(format_registry(registry))
+    return 0
 
 def cmd_deploy(a):
     if a.dry_run and a.apply:
@@ -148,7 +189,12 @@ def main(argv=None):
     d.add_argument("path", nargs="?", default=".")
     d.add_argument("--fix", action="store_true",
                    help="rewrite those derived files from project.yaml; never edits project.yaml")
+    d.add_argument("--target",
+                   help="check capability fit against this registry name; does not connect")
     d.set_defaults(fn=cmd_doctor)
+    tg = sub.add_parser("targets", help="list compute targets and their capabilities")
+    tg.add_argument("--file", help="targets.yaml; default is discovery or the example fleet")
+    tg.set_defaults(fn=cmd_targets)
     c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
     c.add_argument("path", nargs="?", default=".")
     c.set_defaults(fn=cmd_check, fix=False)

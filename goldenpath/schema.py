@@ -35,7 +35,49 @@ def validate_metadata(meta, templates=None):
     tpl = meta.get("template")
     if isinstance(tpl, str) and tpl.strip() and tpl.strip() not in allowed:
         errors.append(f"template {tpl!r} must be one of {', '.join(allowed)}")
+    _check_compute(meta, errors)
     return errors
+
+DEVICES = ("cpu", "cuda", "model_endpoint")
+NEEDS = ("cuda", "model_endpoint")
+
+def _check_compute(meta, errors):
+    """Optional target fields. Absent means v0.1 with no placement check."""
+    if "compute_target" in meta:
+        value = meta.get("compute_target")
+        if not isinstance(value, str) or not SLUG.match(value.strip()):
+            errors.append(f"compute_target {value!r} is invalid (lowercase slug)")
+    needs = meta.get("needs") if "needs" in meta else None
+    if "needs" in meta and (
+        not isinstance(needs, list) or not all(isinstance(item, str) and item in NEEDS for item in needs)
+    ):
+        errors.append(f"needs must be a list of: {', '.join(NEEDS)}")
+    device = meta.get("device_class") if "device_class" in meta else None
+    if "device_class" in meta and device not in DEVICES:
+        errors.append("device_class must be cpu, cuda, or model_endpoint")
+    if device == "cpu" and isinstance(needs, list) and "cuda" in needs:
+        errors.append("device_class cpu cannot declare need cuda")
+    if "weights_gb" in meta and type(meta.get("weights_gb")) not in (int, float):
+        errors.append("weights_gb must be a number")
+    wants_endpoint = device == "model_endpoint" or (
+        isinstance(needs, list) and "model_endpoint" in needs
+    )
+    if wants_endpoint and type(meta.get("weights_gb")) not in (int, float):
+        errors.append("model_endpoint requires weights_gb")
+    if "data" not in meta:
+        return
+    data = meta.get("data")
+    if not isinstance(data, list):
+        errors.append("data must be a list of bindings")
+        return
+    for item in data:
+        if not isinstance(item, dict):
+            errors.append("each data binding must be a mapping")
+            continue
+        for key in ("name", "host", "path"):
+            value = item.get(key)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"data binding {key} is required")
 
 def normalize(meta):
     return {k: (v.strip() if isinstance(v, str) else v) for k, v in meta.items() if v not in (None, "")}

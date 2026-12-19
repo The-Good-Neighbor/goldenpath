@@ -277,7 +277,12 @@ Implement the target registry from SPEC.md's homelab addendum.
 - Tests for registry loading, capability fit pass/fail, and tag output.
 Acceptance: tests pass; `goldenpath targets` lists the example fleet;
 a project needing cuda validates against rtx4070 and fails against pi-1
-with a readable error. Do not implement actual remote deploy yet.
+with a readable error. A cpu job with a data binding aimed at rtx4070 is a
+port: sync the binding, then run. It must not fail because the job does not
+use CUDA, and the plan records that the GPU stays idle. A model_endpoint
+whose weights_gb exceeds capabilities.gpu_memory_gb does not start; the
+message names both sizes, and a target that fits does start. That fit check
+is not a ban on moving experiments. Do not implement actual remote deploy yet.
 ```
 
 ## Addendum tickets (product principles): zero-fluff UX, UI, connect-to-prod

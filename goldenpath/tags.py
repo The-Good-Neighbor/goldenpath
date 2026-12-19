@@ -6,7 +6,7 @@ def _k8s_value(v):
     return v or "unknown"
 
 def tag_map(meta):
-    return {
+    tags = {
         "goldenpath:name": meta["name"],
         "goldenpath:project": meta["project"],
         "goldenpath:owner": meta["owner"],
@@ -15,6 +15,10 @@ def tag_map(meta):
         "goldenpath:template": meta["template"],
         "goldenpath:managed-by": "goldenpath",
     }
+    compute_target = meta.get("compute_target")
+    if isinstance(compute_target, str) and compute_target.strip():
+        tags["goldenpath:compute-target"] = compute_target.strip()
+    return tags
 
 def format_tags(meta, fmt):
     tags = tag_map(meta)

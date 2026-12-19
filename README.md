@@ -32,6 +32,8 @@ goldenpath doctor churn-model              # Dockerfile, CI env, README vs proje
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails
 goldenpath deploy churn-model               # local Docker dry-run; add --apply to run it
+goldenpath targets                         # example fleet, or your targets.yaml
+goldenpath doctor churn-model --target rtx4070
 ```
 Omit flags and it prompts. Blank/invalid metadata is rejected — that's the point.
 
@@ -61,6 +63,25 @@ templates. See `examples/org-policy.yaml`. With no policy file, validation is un
 
 Pin `@main` to a commit SHA once you depend on it. Generated projects already
 include this step in `.github/workflows/ci.yml`.
+
+## Compute targets
+
+`goldenpath targets` lists a fleet. With no file of your own it prints
+`examples/targets.yaml` (Mac Studio, DGX Spark, an RTX 4070 box, a Mac mini,
+and two Pis). Copy that file to `./targets.yaml` or
+`~/.config/goldenpath/targets.yaml` to replace it. `GOLDENPATH_TARGETS`
+points at another file.
+
+`compute_target` and `needs` in `config/project.yaml` are optional. A project
+that needs `cuda` fits `rtx4070` and does not fit `pi-1`. A CPU job with a
+data binding aimed at the 4070 is a port: the plan syncs the binding and
+records that the GPU stays idle. A model endpoint whose `weights_gb` is
+larger than the target GPU does not start, and the message names both sizes.
+`goldenpath doctor <project> --target <name>` prints that plan. It does not
+connect to the machine or copy the data. Remote deploy is not in this version.
+
+When `compute_target` is set, `goldenpath tags` adds `goldenpath:compute-target`
+to the AWS, MLflow, Docker, and Kubernetes output.
 
 pre-commit, in a repo whose root is the generated project:
 

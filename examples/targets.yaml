@@ -1,0 +1,58 @@
+# Example fleet. `goldenpath targets` prints this when you have not
+# written your own file. Copy it to ./targets.yaml or
+# ~/.config/goldenpath/targets.yaml and edit the hosts. No credentials.
+targets:
+  - name: mac-studio
+    type: local-mac
+    host: mac-studio
+    capabilities:
+      gpu: false
+      arch: arm64
+      unified_memory_gb: 64
+    labels:
+      role: build
+  - name: dgx-spark
+    type: dgx
+    host: dgx-spark
+    capabilities:
+      gpu: true
+      arch: aarch64
+      unified_memory_gb: 128
+    labels:
+      role: inference
+  - name: rtx4070
+    type: windows-gpu
+    host: rtx4070
+    capabilities:
+      gpu: true
+      arch: x86_64
+      gpu_memory_gb: 12
+    labels:
+      role: cuda
+  - name: mac-mini
+    type: local-mac
+    host: mac-mini
+    capabilities:
+      gpu: false
+      arch: arm64
+      memory_gb: 16
+    labels:
+      role: always-on
+  - name: pi-1
+    type: pi
+    host: pi-1
+    capabilities:
+      gpu: false
+      arch: aarch64
+      memory_gb: 4
+    labels:
+      role: daily
+  - name: pi-2
+    type: pi
+    host: pi-2
+    capabilities:
+      gpu: false
+      arch: aarch64
+      memory_gb: 4
+    labels:
+      role: spare

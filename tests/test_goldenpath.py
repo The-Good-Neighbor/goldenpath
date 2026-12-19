@@ -4,6 +4,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import yaml
 from goldenpath.schema import validate_metadata
+from goldenpath.port import plan_port
 from goldenpath.generate import generate
 from goldenpath.tags import format_tags
 from goldenpath.cli import main
@@ -150,6 +151,54 @@ class TestTemplates(unittest.TestCase):
             with patch("goldenpath.templates.Path.home", return_value=Path(home)):
                 with self.assertRaises(TemplateError):
                     template_names()
+
+LAKE = {"name": "equities_lake", "host": "local-mac",
+        "path": "~/data/equities/equities.sqlite"}
+CPU_JOB = {"device_class": "cpu", "data": [LAKE]}
+RTX = {"name": "windows-gpu", "host": "rtx4070",
+       "capabilities": {"gpu": True, "gpu_memory_gb": 12, "arch": "x86_64"}}
+MAC = {"name": "local-mac", "host": "local-mac",
+       "capabilities": {"gpu": False, "arch": "arm64", "memory_gb": 64}}
+SPARK = {"name": "dgx-spark", "host": "dgx-spark",
+         "capabilities": {"gpu": True, "unified_memory_gb": 128, "arch": "aarch64"}}
+
+
+class TestPort(unittest.TestCase):
+    def test_cpu_job_ports_to_gpu_box_by_syncing_the_lake(self):
+        plan = plan_port(CPU_JOB, RTX)
+        self.assertTrue(plan["starts"])
+        self.assertEqual(plan["action"], "sync_and_run")
+        self.assertFalse(plan["gpu_used"])
+        self.assertEqual(plan["sync"][0]["name"], "equities_lake")
+        self.assertEqual(plan["sync"][0]["from_host"], "local-mac")
+        self.assertEqual(plan["sync"][0]["to"], "windows-gpu")
+        self.assertIn("stays idle", plan["message"])
+
+    def test_same_machine_runs_without_a_copy(self):
+        plan = plan_port(CPU_JOB, MAC)
+        self.assertTrue(plan["starts"])
+        self.assertEqual(plan["action"], "run")
+        self.assertEqual(plan["sync"], [])
+
+    def test_weights_that_do_not_fit_name_both_sizes(self):
+        job = {"device_class": "model_endpoint", "weights_gb": 24}
+        plan = plan_port(job, RTX)
+        self.assertFalse(plan["starts"])
+        self.assertIn("24", plan["message"])
+        self.assertIn("12", plan["message"])
+        fitted = plan_port(job, SPARK)
+        self.assertTrue(fitted["starts"])
+        self.assertTrue(fitted["gpu_used"])
+
+    def test_cuda_job_needs_a_gpu_cpu_job_does_not(self):
+        pi = {"name": "pi-1", "host": "pi-worker1", "capabilities": {"gpu": False}}
+        cuda = plan_port({"device_class": "cuda"}, pi)
+        self.assertFalse(cuda["starts"])
+        self.assertIn("no CUDA", cuda["message"])
+        cpu = plan_port({"device_class": "cpu"}, pi)
+        self.assertTrue(cpu["starts"])
+        self.assertFalse(cpu["gpu_used"])
+
 
 if __name__ == "__main__":
     unittest.main()
