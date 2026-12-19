@@ -84,6 +84,8 @@ goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
 goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 goldenpath check [path]        # validate, then doctor; non-zero if either fails
+goldenpath deploy [path] [--target local-docker] [--apply]
+                           # dry-run unless --apply; builds and runs the container
 ```
 Missing required values are prompted for interactively; non-interactive runs
 fail loudly instead of guessing.
@@ -129,7 +131,7 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
 1. **Name:** keep "goldenpath" or pick something ownable/trademarkable?
 2. **First template priority:** which of ml-pipeline / agent / data-pipeline
    gets depth first (it's the demo and the daily driver)?
-3. **First cloud target** for `deploy`: AWS, GCP, Azure, or local/Docker only?
+3. **First deploy target (decided 2026-12-19):** `local-docker`. Dry-run is the default. Cloud accounts stay behind a later `connect` command. No credentials are stored.
 4. **MLflow (decided 2026-12-19):** local file store `file:./mlruns` is the default. `MLFLOW_TRACKING_URI` overrides it. No shared server is assumed. MLflow 3 refuses that file store unless `MLFLOW_ALLOW_FILE_STORE` is set; generated `tracking.py` sets it when the variable is unset.
 5. Publish under personal GitHub or a new org (affects future open-core)?
 

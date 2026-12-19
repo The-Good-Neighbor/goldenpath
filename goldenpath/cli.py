@@ -6,6 +6,7 @@ from .generate import generate
 from .tags import format_tags
 from .templates import TemplateError, template_names
 from .doctor import doctor
+from .deploy import run_deploy
 
 def _prompt(label, choices=None):
     suffix = f" [{'/'.join(choices)}]" if choices else ""
@@ -86,6 +87,12 @@ def cmd_doctor(a):
         print(f"OK: {name}")
     return code
 
+def cmd_deploy(a):
+    if a.dry_run and a.apply:
+        print("error: pass only one of --dry-run and --apply", file=sys.stderr)
+        return 2
+    return run_deploy(a.path, target=a.target, apply=a.apply)
+
 def cmd_check(a):
     """Run validate and doctor. Fail if either fails. Never rewrites files."""
     a.fix = False
@@ -129,6 +136,15 @@ def main(argv=None):
     c = sub.add_parser("check", help="run validate and doctor; fail if either fails")
     c.add_argument("path", nargs="?", default=".")
     c.set_defaults(fn=cmd_check, fix=False)
+    dep = sub.add_parser("deploy", help="build and run the project on local Docker")
+    dep.add_argument("path", nargs="?", default=".")
+    dep.add_argument("--target", default="local-docker",
+                     help="deploy target (this version: local-docker)")
+    dep.add_argument("--dry-run", action="store_true",
+                     help="print the plan only (this is the default)")
+    dep.add_argument("--apply", action="store_true",
+                     help="build the image and start the container")
+    dep.set_defaults(fn=cmd_deploy)
     a = p.parse_args(argv)
     return a.fn(a)
 

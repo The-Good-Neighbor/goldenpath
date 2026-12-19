@@ -25,6 +25,7 @@ goldenpath tags churn-model --format all   # aws | mlflow | docker | k8s
 goldenpath doctor churn-model              # Dockerfile, CI env, README vs project.yaml
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails
+goldenpath deploy churn-model               # local Docker dry-run; add --apply to run it
 ```
 Omit flags and it prompts. Blank/invalid metadata is rejected — that's the point.
 
