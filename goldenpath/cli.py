@@ -7,6 +7,7 @@ from .tags import format_tags
 from .templates import TemplateError, template_names
 from .doctor import doctor
 from .deploy import run_deploy
+from .policy import PolicyError, discover_policy, enforce_policy
 
 def _prompt(label, choices=None):
     suffix = f" [{'/'.join(choices)}]" if choices else ""
@@ -14,6 +15,13 @@ def _prompt(label, choices=None):
 
 def _allowed_templates():
     return tuple(dict.fromkeys((*TEMPLATES, *template_names())))
+
+def _policy_problems(meta, explicit, project_dir=None):
+    try:
+        policy = discover_policy(explicit, project_dir=project_dir)
+    except PolicyError as exc:
+        return [f"policy: {exc}"]
+    return enforce_policy(meta, policy)
 
 def cmd_init(a):
     meta = {"name": a.name, "owner": a.owner, "project": a.project or a.name,
@@ -27,6 +35,7 @@ def cmd_init(a):
                 meta[field] = _prompt(label, choices)
     meta = normalize(meta)
     errors = validate_metadata(meta, templates=_allowed_templates())
+    errors.extend(_policy_problems(meta, getattr(a, "policy", None)))
     if errors:
         print("error: invalid metadata:", file=sys.stderr)
         [print(f"  - {e}", file=sys.stderr) for e in errors]
@@ -55,6 +64,10 @@ def cmd_validate(a):
     try: meta = _load(a.path)
     except FileNotFoundError as e: print(f"error: {e}", file=sys.stderr); return 2
     errors = validate_metadata(meta, templates=_allowed_templates())
+    project_dir = Path(a.path) if Path(a.path).is_dir() else Path(a.path).parent
+    if Path(a.path).name == "project.yaml" and Path(a.path).parent.name == "config":
+        project_dir = Path(a.path).parent.parent
+    errors.extend(_policy_problems(meta, getattr(a, "policy", None), project_dir))
     if errors:
         print("INVALID:", file=sys.stderr)
         [print(f"  - {e}", file=sys.stderr) for e in errors]
@@ -121,9 +134,12 @@ def main(argv=None):
     i.add_argument("--template", choices=names, default=default_template,
                    help="discovered template (templates/ or ~/.config/goldenpath/templates/)")
     i.add_argument("--description"); i.add_argument("--output", help="parent directory")
+    i.add_argument("--policy", help="org policy YAML; default is discovery or none")
     i.add_argument("--force", action="store_true"); i.set_defaults(fn=cmd_init)
     v = sub.add_parser("validate", help="validate config/project.yaml")
-    v.add_argument("path", nargs="?", default="."); v.set_defaults(fn=cmd_validate)
+    v.add_argument("path", nargs="?", default=".")
+    v.add_argument("--policy", help="org policy YAML; default is discovery or none")
+    v.set_defaults(fn=cmd_validate)
     t = sub.add_parser("tags", help="print propagated tags")
     t.add_argument("path", nargs="?", default=".")
     t.add_argument("--format", choices=["aws","mlflow","docker","k8s","all"], default="all")

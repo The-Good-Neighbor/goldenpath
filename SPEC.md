@@ -100,6 +100,14 @@ PyYAML from the metadata mapping so quoting stays exact. Built-ins:
 `ml-pipeline`, `agent`, `data-pipeline`. A new directory is usable without
 changing the CLI. This is the community-contribution surface.
 
+## Org policy
+Optional. Discovered from `--policy`, `GOLDENPATH_POLICY`, or
+`./goldenpath-policy.yaml` (and, for `validate`, the project directory).
+`init` and `validate` enforce it. A violation names the rule
+(`required_fields`, `environments`, `templates`, `cost_center_allow`,
+`project_allow`). No policy file means the v0.1 checks only. Example:
+`examples/org-policy.yaml`.
+
 ## Open-core split
 - **Free, Apache-2.0:** CLI, templates, schema, validators, tag propagation,
   local generation. Adoption engine; also the author's daily tool.

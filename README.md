@@ -49,6 +49,10 @@ GitHub Actions, from a generated project:
     path: .
 ```
 
+An optional org policy (`--policy`, `GOLDENPATH_POLICY`, or `./goldenpath-policy.yaml`)
+can require extra fields and restrict cost centers, projects, environments, and
+templates. See `examples/org-policy.yaml`. With no policy file, validation is unchanged.
+
 Pin `@main` to a commit SHA once you depend on it. Generated projects already
 include this step in `.github/workflows/ci.yml`.
 
