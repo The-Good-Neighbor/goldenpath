@@ -131,6 +131,11 @@ relative path is relative to the project. An absolute path is used as given.
 With no `entry_cwd`, the command runs in the project directory. `entry_cwd`
 must be a directory path when it is set. `check` does not look for that
 directory. A missing directory fails when the command runs.
+Optional `entry_file` must be `config/entry.local`. That file is the command
+string. Generated projects ignore it. `config/project.yaml` only points at
+it. Set `entry` or `entry_file`, not both. `check` does not require the file
+to exist. `run` exits 2 when it is missing or empty, and does not start the
+entrypoint.
 `stdout_record: true`, or `goldenpath run --record`, writes the entrypoint's
 stdout to `records/stdout.txt` and prints a diff against the previous file.
 The first run prints `record: wrote records/stdout.txt`. The same bytes print
@@ -138,10 +143,15 @@ The first run prints `record: wrote records/stdout.txt`. The same bytes print
 `record: changed records/stdout.txt` and a unified diff. The file is only
 stdout. Generated projects ignore `records/`. Remove that gitignore line to
 commit the file. A zero exit with no stdout prints
-`record: empty records/stdout.txt` and exits 1. `check` does not read
-`main.py`, so it does not see that. Without the field and without
-`--record`, run is unchanged. `check` does not rewrite the entrypoint.
-`doctor` does not edit `main.py`. This does not import or install MLflow.
+`record: empty records/stdout.txt` and exits 1. `record: wrote`,
+`record: unchanged`, and `record: changed` go to stderr, as the empty line
+does, so a script that does not end with a newline does not glue the status
+to its last line. `check` does not read `records/stdout.txt`. When `entry`,
+`entry_file`, or `stdout_record` is set, `check` reads `main.py` and exits 1
+if that file still logs `accuracy=1.0` or captures a command without writing
+the output back. It does not rewrite `main.py`. Without those fields, run is
+unchanged. `check` does not rewrite the entrypoint. `doctor` does not edit
+`main.py`. This does not import or install MLflow.
 `--target`, or `compute_target`, prints the fit plan before the entrypoint.
 The plan is not part of `records/stdout.txt`. An unknown name exits 2 and
 the entrypoint does not start. A fit error does not stop the local run.

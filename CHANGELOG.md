@@ -50,6 +50,13 @@ First public cut. Not published to PyPI.
   this machine.` on the local run, including when no target is named. Those
   lines are not part of `records/stdout.txt`. A CPU job is not described as
   a GPU run. The fit plan is unchanged, and the run is not refused.
+- Optional `entry_file` must be `config/entry.local`. That gitignored file
+  is the command. `config/project.yaml` only points at it. `check` does not
+  require the file. `run` exits 2 when it is missing or empty.
+- `record: wrote`, `record: unchanged`, and `record: changed` go to stderr.
+- When `entry`, `entry_file`, or `stdout_record` is set, `check` exits 1 if
+  `main.py` still logs `accuracy=1.0` or captures a command without writing
+  it back. It does not rewrite `main.py`. `doctor` does not edit it.
 - `targets discover` probes this machine and merges it into `targets.yaml`.
   Other entries are kept. No other host is contacted.
 - `targets onboard` detects this machine, Docker, loopback model ports, SSH

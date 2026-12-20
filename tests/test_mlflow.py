@@ -49,6 +49,7 @@ class TestMLflowTemplates(unittest.TestCase):
                 dest = Path(d) / meta["name"]
                 generate(meta, dest)
                 text = (dest / "src" / "churn_model" / "main.py").read_text()
+                self.assertIn("config/entry.local", (dest / ".gitignore").read_text(), template)
             self.assertIn(snippet, text, template)
         with tempfile.TemporaryDirectory() as d:
             dest = Path(d) / "churn-model"
@@ -57,7 +58,9 @@ class TestMLflowTemplates(unittest.TestCase):
             self.assertIn('sys.stdout.write(proc.stdout or "")', text)
             self.assertNotIn("accuracy", text)
             self.assertNotIn("import mlflow", text)
-            self.assertIn("records/", (dest / ".gitignore").read_text())
+            ignore = (dest / ".gitignore").read_text()
+            self.assertIn("records/", ignore)
+            self.assertIn("config/entry.local", ignore)
 
 if __name__ == "__main__":
     unittest.main()

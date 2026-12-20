@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 import yaml
-from .schema import TEMPLATES, validate_metadata
+from .schema import LOCAL_ENTRY, TEMPLATES, validate_metadata
 from .tags import format_tags
 from .templates import TemplateError, template_names
 
@@ -235,3 +235,64 @@ def doctor(path, fix=False):
         raise RuntimeError("doctor must not edit config/project.yaml")
     code = 1 if drifts else 0
     return code, drifts, [], fixed, meta.get("name")
+
+
+def entrypoint_problems(path):
+    """Report an old entrypoint. Never rewrites main.py.
+
+    Only when the project names a command or records stdout. check calls this.
+    doctor does not, so --fix cannot edit the entrypoint.
+    """
+    root, yaml_path = _locate(path)
+    if not yaml_path.is_file():
+        return []
+    try:
+        meta = yaml.safe_load(yaml_path.read_text()) or {}
+    except yaml.YAMLError:
+        return []
+    if not isinstance(meta, dict) or not _wants_printed_lines(meta):
+        return []
+    package = str(meta.get("name", "")).replace("-", "_")
+    script = root / "src" / package / "main.py"
+    if not script.is_file():
+        return []
+    text = script.read_text()
+    rel = script.relative_to(root)
+    found = []
+    if _dummy_accuracy(text):
+        found.append(
+            f"error: {rel} still logs accuracy=1.0. "
+            "The printed lines are the result. check does not rewrite main.py."
+        )
+    if _swallows_capture(text):
+        found.append(
+            f"error: {rel} captures a command and does not write it back. "
+            "check does not rewrite main.py."
+        )
+    return found
+
+
+def _wants_printed_lines(meta):
+    if meta.get("stdout_record") is True:
+        return True
+    entry = meta.get("entry")
+    if isinstance(entry, str) and entry.strip():
+        return True
+    pointer = meta.get("entry_file")
+    return isinstance(pointer, str) and pointer.strip() == LOCAL_ENTRY
+
+
+def _dummy_accuracy(text):
+    return (
+        'log_metric("accuracy", 1.0)' in text
+        or "log_metric('accuracy', 1.0)" in text
+    )
+
+
+def _swallows_capture(text):
+    captures = (
+        "capture_output=True" in text
+        or "stdout=subprocess.PIPE" in text
+        or "stdout=PIPE" in text
+    )
+    return captures and "sys.stdout.write" not in text

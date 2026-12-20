@@ -84,7 +84,10 @@ entrypoint runs that command and writes its stdout back. It does not log a
 dummy metric. With no `entry`, it prints `entry: not set` and exits 0.
 Optional `entry_cwd` is that command's working directory. A relative path
 is relative to the project. An absolute path is used as given. With no
-`entry_cwd`, the command runs in the project directory.
+`entry_cwd`, the command runs in the project directory. Optional
+`entry_file` must be `config/entry.local`. That gitignored file is the
+command. `config/project.yaml` only points at it. `check` does not require
+the file. `run` exits 2 when it is missing or empty.
 The goldenpath package does not depend on MLflow. The `agent` template
 still runs without it.
 
@@ -93,12 +96,15 @@ Optional `stdout_record: true` in `config/project.yaml`, or
 `records/stdout.txt` and prints a diff against the previous file. The same
 bytes print `record: unchanged` and are not rewritten. A zero exit that
 wrote nothing prints `record: empty records/stdout.txt` and exits 1.
-`check` does not look at `main.py`, so it can still exit 0. It does not
+`check` does not look at `records/stdout.txt`, so an empty record can still
+leave check at 0. The `record:` status lines go to stderr. It does not
 import or install MLflow. Without the field and without `--record`, run is
-unchanged, including the agent first run. `check` does not rewrite the
-entrypoint. `doctor` does not edit `main.py`. Generated projects ignore
-`records/`. Remove that line from `.gitignore` only when the output is safe
-to publish.
+unchanged, including the agent first run. When `entry`, `entry_file`, or
+`stdout_record` is set, `check` reads `main.py` and exits 1 if it still logs
+`accuracy=1.0` or captures a command without writing the output back. It
+does not rewrite that file. `doctor` does not edit `main.py`. Generated
+projects ignore `records/` and `config/entry.local`. Remove a line from
+`.gitignore` only when that file is safe to publish.
 
 Generated project: `README.md`, `pyproject.toml`, `src/<pkg>/` (entry point +
 MLflow `tracking.py` that tags every run from `config/project.yaml` and logs

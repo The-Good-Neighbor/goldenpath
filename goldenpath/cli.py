@@ -5,7 +5,7 @@ from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
 from .generate import generate
 from .tags import format_tags
 from .templates import TemplateError, template_names
-from .doctor import doctor
+from .doctor import doctor, entrypoint_problems
 from .compose import run_compose
 from .infra import upgrade_check, write_composition
 from .connect import connect_aws
@@ -133,7 +133,7 @@ def _fit_target(path, target_name):
         print(f"{target_name} satisfies {meta.get('name', path)}. No needs are declared.")
     return 1 if errors else 0
 
-def cmd_doctor(a):
+def cmd_doctor(a, announce=True):
     code, drift, errors, fixed, name = doctor(a.path, fix=a.fix)
     for line in errors:
         print(line, file=sys.stderr)
@@ -145,7 +145,7 @@ def cmd_doctor(a):
     if target_name and code != 2:
         fit_code = _fit_target(a.path, target_name)
         code = code or fit_code
-    if code == 0 and name:
+    if announce and code == 0 and name:
         print(f"OK: {name}")
     return code
 
@@ -201,11 +201,30 @@ def cmd_connect(a):
     return connect_aws(profile=a.profile, region=a.region, access_role=a.access_role)
 
 def cmd_check(a):
-    """Run validate and doctor. Fail if either fails. Never rewrites files."""
+    """Run validate and doctor. Fail if either fails. Never rewrites files.
+
+    When a command or stdout_record is set, also report an old entrypoint.
+    That report does not rewrite main.py, and doctor --fix does not either.
+    """
     a.fix = False
     validate_code = cmd_validate(a)
-    doctor_code = cmd_doctor(a)
-    return validate_code or doctor_code
+    if validate_code == 2:
+        return 2
+    doctor_code = cmd_doctor(a, announce=False)
+    stale = []
+    if validate_code == 0 and doctor_code != 2:
+        stale = entrypoint_problems(a.path)
+        for line in stale:
+            print(line, file=sys.stderr)
+    code = validate_code or doctor_code or (1 if stale else 0)
+    if code == 0:
+        try:
+            meta = _load(a.path)
+        except FileNotFoundError:
+            meta = None
+        if isinstance(meta, dict) and meta.get("name"):
+            print(f"OK: {meta['name']}")
+    return code
 
 def cmd_compose(a):
     if a.write:

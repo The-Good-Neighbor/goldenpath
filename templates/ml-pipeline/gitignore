@@ -5,3 +5,5 @@ mlruns/
 .env
 # Local run output. Remove this line to commit it.
 records/
+# Local command. Remove this line to commit it.
+config/entry.local

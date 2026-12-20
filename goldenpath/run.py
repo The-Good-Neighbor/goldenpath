@@ -29,7 +29,9 @@ def run_project(path, capture=False, record=False, target=None):
     plan is printed, then the entrypoint runs on this machine. Nothing is copied.
     An unknown name exits 2 before the entrypoint. A fit error does not.
     device_class cpu also prints that this run is cpu and the GPU is not used.
-    That line is not part of the stdout record.
+    That line is not part of the stdout record. entry_file must name
+    config/entry.local. A missing or empty file exits 2 before the entrypoint.
+    check does not require that file. Record status lines go to stderr.
     """
     root, config = _locate(path)
     if not config.is_file():
@@ -55,6 +57,9 @@ def run_project(path, capture=False, record=False, target=None):
     if not script.is_file():
         print(f"error: entrypoint not found: {script}", file=sys.stderr)
         return 2
+    local = _require_local_entry(root, meta)
+    if local:
+        return local
     if meta.get("stdout_record") is True:
         record = True
     named = _named_target(meta, target)
@@ -89,7 +94,7 @@ def run_project(path, capture=False, record=False, target=None):
         if problem:
             print(f"error: {problem}", file=sys.stderr)
             return proc.returncode or 2
-        # check does not read main.py, so a zero exit with no stdout is reported here.
+        # check does not read the record, so a zero exit with no stdout is reported here.
         if proc.returncode == 0 and not stdout.strip():
             return 1
     return proc.returncode
@@ -182,11 +187,36 @@ def _write_record(root, text, returncode):
     return None
 
 
+def _require_local_entry(root, meta):
+    """Return 2 when the gitignored command file is missing or empty.
+
+    check does not call this. The command stays in the file, not in project.yaml.
+    """
+    pointer = meta.get("entry_file")
+    if not isinstance(pointer, str) or not pointer.strip():
+        return None
+    rel = pointer.strip()
+    path = root / rel
+    if not path.is_file():
+        print(f"error: entry file not found: {rel}", file=sys.stderr)
+        return 2
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        print(f"error: could not read entry file: {exc}", file=sys.stderr)
+        return 2
+    if not text.strip():
+        print(f"error: entry file is empty: {rel}", file=sys.stderr)
+        return 2
+    return None
+
+
 def _record_status(blank, kind):
+    """Status is stderr. A script with no trailing newline must not glue to it."""
     if blank:
         print(f"record: empty {RECORD}", file=sys.stderr)
         return
     if kind == "unchanged":
-        print("record: unchanged")
+        print("record: unchanged", file=sys.stderr)
         return
-    print(f"record: {kind} {RECORD}")
+    print(f"record: {kind} {RECORD}", file=sys.stderr)

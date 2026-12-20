@@ -5,6 +5,7 @@ ENVIRONMENTS = ("sandbox", "dev", "test", "staging", "prod")
 TEMPLATES = ("ml-pipeline", "agent", "data-pipeline")
 REQUIRED = ("name", "owner", "project", "cost_center", "environment", "template")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
+LOCAL_ENTRY = "config/entry.local"
 COST_CENTER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{1,127}$")
 
@@ -69,6 +70,13 @@ def _check_compute(meta, errors):
         value = meta.get("entry_cwd")
         if not isinstance(value, str) or not value.strip():
             errors.append("entry_cwd must be a directory path")
+    has_entry_file = "entry_file" in meta
+    if has_entry_file:
+        value = meta.get("entry_file")
+        if not isinstance(value, str) or value.strip() != LOCAL_ENTRY:
+            errors.append(f"entry_file must be {LOCAL_ENTRY}")
+    if "entry" in meta and has_entry_file:
+        errors.append("set entry or entry_file, not both")
     wants_endpoint = device == "model_endpoint" or (
         isinstance(needs, list) and "model_endpoint" in needs
     )

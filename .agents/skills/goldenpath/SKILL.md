@@ -71,11 +71,11 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | Command | 0 | non-zero |
 | --- | --- | --- |
 | `init` | project written, one `Next:` line | 2: invalid metadata, policy, template error, or destination not empty. Nothing is written on metadata or policy failure. |
-| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. `device_class: cpu` prints that this run is cpu and the GPU is not used. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`, a bad `entry`, a bad `entry_cwd`, or `device_class: cpu` with `needs: [cuda]`. Also 1 when a recorded run exits 0 and writes no stdout. 2: yaml or `src/<package>/main.py` missing, or the target name is not in the registry. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
+| `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. `device_class: cpu` prints that this run is cpu and the GPU is not used. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`, a bad `entry`, a bad `entry_cwd`, a bad `entry_file`, or `device_class: cpu` with `needs: [cuda]`. Also 1 when a recorded run exits 0 and writes no stdout. 2: yaml or `src/<package>/main.py` missing, the target name is not in the registry, or `config/entry.local` is missing or empty. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
-| `check` | both passed | the validate code, otherwise the doctor code. Never rewrites. |
+| `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0` or captures a command without writing it back. Never rewrites. |
 | `compose` | pins, inputs, and profiles ok. Writes nothing. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
 | `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
 | `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
@@ -102,7 +102,7 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
-`entry`, and `entry_cwd` are optional and are checked when present. A `cpu`
+`entry`, `entry_cwd`, and `entry_file` are optional and are checked when present. A `cpu`
 job cannot also need `cuda`. On `run`, `device_class: cpu` prints
 `device_class: cpu`, `gpu_used: false`, and `This cpu job runs on this
 machine.`, including when no target is named. A CPU job is not described as
@@ -115,8 +115,11 @@ or `python3` means this interpreter. No `entry` prints `entry: not set`.
 Optional `entry_cwd` is that command's working directory. A relative path
 is relative to the project. An absolute path is used as given. With no
 `entry_cwd`, the command runs in the project directory. `check` does not
-look for the directory. That template does not log a dummy metric and does
-not require MLflow. `data-pipeline` still does.
+look for the directory. `entry_file` must be `config/entry.local`. That
+gitignored file is the command, and `config/project.yaml` only points at it.
+`check` does not require the file. `run` exits 2 when it is missing or empty.
+Set `entry` or `entry_file`, not both. That template does not log a dummy
+metric and does not require MLflow. `data-pipeline` still does.
 
 - `name` and `project`: lowercase slug, 2–63 characters, `[a-z0-9][a-z0-9_-]*`.
 - `owner`: handle or email, no spaces.
@@ -209,10 +212,14 @@ Match the stderr line, then do that one thing.
   `.gitignore` line only when the output is safe to publish. A later run
   prints `record: changed records/stdout.txt` and a diff, or
   `record: unchanged` when the bytes match and the file is left as it was.
-  `check` does not rewrite the entrypoint and does not read `main.py`.
-  `doctor` does not edit `main.py`. Pass `--record` or set
-  `stdout_record: true`. Neither imports MLflow. A fit plan printed before
-  the entrypoint is not part of that file.
+  Those status lines go to stderr, including `record: empty`. They are not
+  part of the recorded stdout. `check` does not rewrite the entrypoint.
+  When `entry`, `entry_file`, or `stdout_record` is set, `check` reads
+  `main.py` and exits 1 if it still logs `accuracy=1.0` or captures a
+  command without writing it back. It does not rewrite that file. Without
+  those fields it does not read `main.py`. `doctor` does not edit `main.py`.
+  Pass `--record` or set `stdout_record: true`. Neither imports MLflow. A
+  fit plan printed before the entrypoint is not part of that file.
 - **`record: empty records/stdout.txt`.** The entrypoint exited 0 and wrote
   nothing, so `run` exits 1. `check` can still exit 0. A command whose
   output was captured is not stdout until `main.py` writes it back. The
@@ -223,6 +230,16 @@ Match the stderr line, then do that one thing.
   The file named in a data binding is not copied, and a missing path does
   not stop the run. `--target` wins over `compute_target`. `doctor --target`
   is the check that returns 1. An unknown `--target` exits 2 and does not run.
+- **`error: entry file not found: config/entry.local`.** `entry_file` is
+  set and that file is missing or empty. `check` can still exit 0. Put the
+  command string in `config/entry.local`. Do not put the command in
+  `config/project.yaml`. The file is gitignored. `run` exits 2 and does not
+  start the entrypoint.
+- **`error: src/<package>/main.py still logs accuracy=1.0` or `does not
+  write it back`.** `entry`, `entry_file`, or `stdout_record` is set and
+  the entrypoint is still the old file. Replace that `main.py` with one
+  that writes captured stdout back and does not log `accuracy=1.0`. `check`
+  does not rewrite it. `doctor --fix` does not either.
 - **`entry: not set`.** This was `ml-pipeline` with no `entry` command.
   Put the command that already prints in `config/project.yaml`, then
   `goldenpath run`. The template writes that command's stdout back. It

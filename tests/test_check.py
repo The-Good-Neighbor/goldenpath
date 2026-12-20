@@ -48,6 +48,73 @@ class TestCheck(unittest.TestCase):
                 out.getvalue(),
             )
 
+    def test_an_old_accuracy_entrypoint_is_reported_and_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / GOOD["name"]
+            generate(GOOD, dest)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["stdout_record"] = True
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            script = dest / "src" / "churn_model" / "main.py"
+            script.write_text(
+                "def main():\n"
+                "    import mlflow\n"
+                "    mlflow.log_metric(\"accuracy\", 1.0)\n"
+                "    return 0\n"
+            )
+            before = script.read_bytes()
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main(["check", str(dest)])
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertIn("still logs accuracy=1.0", err.getvalue())
+            self.assertIn("does not rewrite main.py", err.getvalue())
+            self.assertEqual(script.read_bytes(), before)
+            self.assertEqual(main(["doctor", str(dest)]), 0)
+            self.assertEqual(main(["doctor", str(dest), "--fix"]), 0)
+            self.assertEqual(script.read_bytes(), before)
+
+    def test_a_swallowed_command_is_reported_and_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / GOOD["name"]
+            generate(GOOD, dest)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["entry"] = "python -c \"print('kept')\""
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            script = dest / "src" / "churn_model" / "main.py"
+            script.write_text(
+                "import subprocess\n"
+                "def main():\n"
+                "    subprocess.run(['python', '-c', 'print(1)'], capture_output=True, text=True)\n"
+                "    return 0\n"
+            )
+            before = script.read_bytes()
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main(["check", str(dest)])
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertIn("does not write it back", err.getvalue())
+            self.assertEqual(script.read_bytes(), before)
+            self.assertEqual(main(["doctor", str(dest), "--fix"]), 0)
+            self.assertEqual(script.read_bytes(), before)
+
+    def test_accuracy_without_a_command_or_record_does_not_fail_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / GOOD["name"]
+            generate(GOOD, dest)
+            script = dest / "src" / "churn_model" / "main.py"
+            script.write_text(
+                "def main():\n"
+                "    import mlflow\n"
+                "    mlflow.log_metric(\"accuracy\", 1.0)\n"
+                "    return 0\n"
+            )
+            before = script.read_bytes()
+            self.assertEqual(main(["check", str(dest)]), 0)
+            self.assertEqual(script.read_bytes(), before)
+
     def test_missing_project_fails(self):
         with tempfile.TemporaryDirectory() as d:
             err = io.StringIO()

@@ -12,7 +12,23 @@ def _meta(root):
         return {}
     return meta
 
-def _command(meta):
+def _command(root, meta):
+    pointer = meta.get("entry_file")
+    if isinstance(pointer, str) and pointer.strip():
+        rel = pointer.strip()
+        path = root / rel
+        if not path.is_file():
+            print(f"error: entry file not found: {rel}", file=sys.stderr)
+            return None
+        try:
+            text = path.read_text()
+        except OSError as exc:
+            print(f"error: could not read entry file: {exc}", file=sys.stderr)
+            return None
+        if not text.strip():
+            print(f"error: entry file is empty: {rel}", file=sys.stderr)
+            return None
+        return text.strip()
     entry = meta.get("entry")
     if not isinstance(entry, str):
         return ""
@@ -40,7 +56,9 @@ def _argv(command):
 def main():
     root = Path(__file__).resolve().parents[2]
     meta = _meta(root)
-    command = _command(meta)
+    command = _command(root, meta)
+    if command is None:
+        return 2
     if not command:
         print("entry: not set")
         return 0

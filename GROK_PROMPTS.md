@@ -420,3 +420,22 @@ succeeds when entry_cwd is that directory; a non-string entry_cwd fails
 validation; a cpu project with no target prints gpu_used: false and still
 runs; that line is not in the record.
 ```
+
+Ticket L — the command stays in a local file:
+```
+Optional entry_file in config/project.yaml must be config/entry.local.
+That file is the command string. Generated projects ignore it, so the
+command is not committed. project.yaml only points at the file. Set entry
+or entry_file, not both. check does not require the file to exist. run
+exits 2 when the file is missing or empty, and does not start the entrypoint.
+record: wrote, record: unchanged, and record: changed go to stderr, as
+record: empty already does. A script that does not end with a newline does
+not glue the status onto its last line.
+When entry, entry_file, or stdout_record is set, check reads main.py and
+exits 1 if that file still logs accuracy=1.0 or captures a command without
+writing the output back. check does not rewrite main.py. doctor does not
+edit it. Without those fields, check does not read main.py.
+The printed lines are the result. Do not add a metric scraper or an MLflow
+requirement. The command stays in the local file. The public repo does not
+contain it.
+```
