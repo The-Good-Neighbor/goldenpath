@@ -253,6 +253,7 @@ recommendation, no code changes.
 - Template update/drift upgrades for already-generated projects (`goldenpath upgrade`)
 - Agent eval harness template (golden datasets, judge prompts, MLflow evals)
 - `goldenpath cost` — local estimate/report grouped by cost_center from cloud billing exports
+- Multi-container support (a later idea, not a ticket; sequenced after tickets O and P, not ahead of them): a project may run by starting Docker Compose, more than the one image and one container that `goldenpath deploy` starts today. The `goldenpath compose` command checks the module pins and must stay that command (do not rename it). The default remains a dry-run; nothing is applied until a later ticket says `--apply`. No scheduler, no remote host, and no change to the stdout record.
 
 ## Addendum ticket (insert after Ticket 1): homelab target registry
 
