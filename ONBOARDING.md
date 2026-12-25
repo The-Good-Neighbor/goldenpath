@@ -15,6 +15,12 @@ prints the table and writes nothing. It does not prompt, and `init` does
 not call it. A failed probe is saved as `verified: false` and does not
 block `init`. Keys, account ids, and addresses are not written.
 
+## Not in this version
+The flow below is the design. This version does not prompt, does not call a
+model, and does not open a form. `--describe` is parsed by the keyword
+parser. `goldenpath ui` lists targets. It does not run this flow. There is
+no `goldenpath targets add`.
+
 ## Flow (`goldenpath init` / `goldenpath targets add`)
 1. **Auto-detect** (deterministic, instant, offline): OS/arch/RAM/GPU,
    Docker, Ollama/model endpoints on localhost, SSH config hosts,
@@ -44,4 +50,5 @@ block `init`. Keys, account ids, and addresses are not written.
 - Plain-English input is the differentiator vs YAML-first tools, but
   confirmation + probes keep it trustworthy.
 - Works fully offline with no LLM; gets smarter if one is present.
-- Same flow in CLI prompts and the web UI (table = form).
+- The design wanted the same table in the CLI and on the page. This version
+  prints the table and writes it with `--yes`. It does not prompt.

@@ -10,6 +10,7 @@ from .targets import TargetError, assess, discover_targets, format_plan
 from .templates import TemplateError, template_names
 
 RECORD = "records/stdout.txt"
+STDERR_RECORD = "records/stderr.txt"
 
 def _allowed_templates():
     try:
@@ -24,7 +25,10 @@ def run_project(path, capture=False, record=False, target=None):
     capture=True collects the entrypoint's output and writes it to this process,
     so a caller can redirect it. The command-line default leaves the streams alone.
     record=True, or stdout_record: true, saves stdout to records/stdout.txt and
-    prints a diff against the previous file. It does not import MLflow.
+    prints a diff against the previous file. A non-zero exit does not write
+    or replace that file, and it prints no record-change line. The same runs
+    save stderr to records/stderr.txt, which is not part of the diff.
+    It does not import MLflow.
     target names a registry entry. --target wins over compute_target. The fit
     plan is printed, then the entrypoint runs on this machine. Nothing is copied.
     An unknown name exits 2 before the entrypoint. A fit error does not.
@@ -90,12 +94,20 @@ def run_project(path, capture=False, record=False, target=None):
         if proc.stderr:
             sys.stderr.write(proc.stderr)
     if record:
+        problem = _write_stderr(root, proc.stderr or "")
+        if problem:
+            print(f"error: {problem}", file=sys.stderr)
+            return proc.returncode or 2
+        # A failed entry must not replace the stdout baseline, even when it
+        # printed a partial line. No record-change status is printed.
+        if proc.returncode != 0:
+            return proc.returncode
         problem = _write_record(root, stdout, proc.returncode)
         if problem:
             print(f"error: {problem}", file=sys.stderr)
             return proc.returncode or 2
         # check does not read the record, so a zero exit with no stdout is reported here.
-        if proc.returncode == 0 and not stdout.strip():
+        if not stdout.strip():
             return 1
     return proc.returncode
 
@@ -152,6 +164,20 @@ def _show_plan(meta, target_name):
             "No needs are declared."
         )
     return 0
+
+
+def _write_stderr(root, text):
+    """Save stderr next to the stdout record. Return an error string, or None.
+
+    The diff never reads this file. A failed run still writes it.
+    """
+    path = root / STDERR_RECORD
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    except OSError as exc:
+        return f"could not write the stderr record: {exc}"
+    return None
 
 
 def _write_record(root, text, returncode):

@@ -17,6 +17,78 @@ platform you have to staff, and CloudZero/Kubecost allocate cost *after* the
 fact — badly, if tags are messy. goldenpath is the lightweight launcher
 upstream of all of them that makes clean tags unavoidable.
 
+## Ways to use it
+
+Each of these is in this version. The first run is still `init`, then `run`.
+The rest are optional. There is no hosted control plane.
+
+**Stamp a project and keep the tags honest.** `init` writes owner, project,
+cost center, and environment into `config/project.yaml`. `tags` prints that
+record as AWS tags, MLflow tags, Docker labels, and Kubernetes labels.
+`doctor` compares the Dockerfile, the CI env block, and the README header
+with the yaml. `--fix` rewrites those derived files only. `check` runs
+`validate` and `doctor` and does not rewrite. An optional policy file can
+restrict fields. Generated CI and the pre-commit hook call `check`.
+
+**Run it on this machine.** `goldenpath run` starts `python -m <package>.main`
+with `GOLDENPATH_*` set. It uses the interpreter that installed goldenpath.
+It does not create a virtualenv and does not install the project's
+dependencies.
+
+- `agent` prints `hello world` when MLflow is missing, and logs the example
+  run when MLflow imports.
+- `data-pipeline` needs MLflow on that same interpreter. A missing import
+  prints the next step instead of a traceback.
+- `ml-pipeline` does not need MLflow. Set `entry` to a command that already
+  prints, or set `entry_file: config/entry.local` and put the command in
+  that gitignored file. Set one of those, not both. The command is not a
+  shell. A leading `python` or `python3` means this interpreter, including
+  when that word is a path whose filename is `python3`. Captured stdout and
+  stderr are written back. `entry_cwd` is the working directory. No `entry`
+  prints `entry: not set` and exits 0. An existing project keeps its old
+  `main.py` until that file is edited. `check` and `doctor` do not rewrite it.
+
+**Diff the lines a run prints.** `stdout_record: true`, or
+`goldenpath run --record`, stores only the entrypoint's stdout in
+`records/stdout.txt`. The first run prints `record: wrote`. The same bytes
+print `record: unchanged` and are not rewritten. A difference prints
+`record: changed` and a unified diff. A zero exit with no stdout prints
+`record: empty` and exits 1. A non-zero exit does not write or replace
+that file, and it prints no record-change line. The same recorded runs
+save stderr to `records/stderr.txt`. That file is not part of the diff.
+Those status lines go to stderr and are not stored. Every printed line
+is kept. Generated projects ignore `records/`.
+`check` does not read the record. The CPU lines below are not part of it.
+Without the field and without `--record`, run is unchanged.
+
+**See whether a machine fits, then run here anyway.** `targets` lists a
+fleet. `targets discover` records this machine. `targets onboard` prints a
+table and writes it only with `--yes`. `doctor --target <name>` prints the
+fit plan and does not connect or copy. `run --target <name>`, or
+`compute_target`, prints that plan and then runs locally. `--target` wins.
+An unknown name exits 2 before the run. A fit error does not stop the local
+run. `device_class: cpu` prints `gpu_used: false` and that this CPU job runs
+on this machine, including when no target is named. A CPU job cannot also
+declare `needs: [cuda]`. A named GPU target still says its GPU stays idle.
+This version does not SSH to the machine and does not sync a data file.
+
+**Use a page on this computer.** `goldenpath ui` serves `127.0.0.1:8765`
+only. It lists and creates projects, edits metadata, lists targets, runs,
+and shows a deploy plan. Deploy from the page is a local-docker dry-run.
+The page does not pass `--target`.
+
+**Deploy, as a dry-run until you say apply.** The default target is local
+Docker. `--apply` builds and starts the container. `connect aws` saves a
+profile name or the word `env`. It does not copy a key. `deploy --target aws`
+plans one App Runner service, a URL, and a monthly estimate. `--apply`
+creates it. GCP and Azure are not targets.
+
+**Pin modules without applying them.** `compose` checks a `goldenpath.yaml`.
+It writes nothing. `compose --write` writes a thin Terraform root and, when
+the CI module is included, a workflow. It does not copy module bodies and
+it does not apply. `upgrade --check` reports a newer pin and changes
+nothing. The first `init` does not need `goldenpath.yaml`.
+
 ## Quickstart
 ```bash
 # from a checkout. Not on PyPI yet.
@@ -80,8 +152,10 @@ It does not create a virtualenv and does not install `pyproject.toml`.
 If that import is missing, the entrypoint prints the same next step instead
 of a traceback. `ml-pipeline` does not need MLflow to run. Set `entry` in
 `config/project.yaml` to the command that already prints. The generated
-entrypoint runs that command and writes its stdout back. It does not log a
-dummy metric. With no `entry`, it prints `entry: not set` and exits 0.
+entrypoint runs that command without a shell and writes its stdout and
+stderr back. A leading `python` or `python3` is this interpreter. It does
+not log a dummy metric. With no `entry`, it prints `entry: not set` and
+exits 0. Set `entry` or `entry_file`, not both.
 Optional `entry_cwd` is that command's working directory. A relative path
 is relative to the project. An absolute path is used as given. With no
 `entry_cwd`, the command runs in the project directory. Optional
@@ -96,6 +170,9 @@ Optional `stdout_record: true` in `config/project.yaml`, or
 `records/stdout.txt` and prints a diff against the previous file. The same
 bytes print `record: unchanged` and are not rewritten. A zero exit that
 wrote nothing prints `record: empty records/stdout.txt` and exits 1.
+A non-zero exit does not write or replace `records/stdout.txt` and prints
+no record-change line. Recorded runs also save stderr to
+`records/stderr.txt`, which is not part of the diff.
 `check` does not look at `records/stdout.txt`, so an empty record can still
 leave check at 0. The `record:` status lines go to stderr. It does not
 import or install MLflow. Without the field and without `--record`, run is

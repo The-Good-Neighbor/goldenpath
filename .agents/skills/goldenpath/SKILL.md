@@ -22,6 +22,20 @@ the yaml before editing any of them.
 The package is not on PyPI. It needs Python 3.11 or 3.12 and PyYAML. The
 goldenpath package itself must not depend on MLflow. Generated projects may.
 
+## Ways to use it
+
+The README section of the same name is the map. This version can:
+
+- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `doctor`, `check`). An optional policy file can restrict the fields.
+- Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. A leading `python` or `python3` means this interpreter.
+- Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. Every printed line is kept.
+- Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
+- Serve a loopback page (`ui`). Deploy from the page is a dry-run.
+- Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. `connect aws` stores a profile name, not a key.
+- Check module pins (`compose`) and report bumps (`upgrade --check`). `--write` emits a thin root and does not apply.
+
+It does not create a virtualenv, install the project's dependencies, rewrite an existing `main.py`, SSH to a homelab machine, sync a data file, schedule a run, or filter printed lines. GCP, Azure, PyPI, and a hosted control plane are not in this version.
+
 ```bash
 python3 -m pip install -e .          # from a checkout of this repo
 python3 -m pip install "git+https://github.com/The-Good-Neighbor/goldenpath.git@main"
@@ -219,7 +233,10 @@ Match the stderr line, then do that one thing.
   command without writing it back. It does not rewrite that file. Without
   those fields it does not read `main.py`. `doctor` does not edit `main.py`.
   Pass `--record` or set `stdout_record: true`. Neither imports MLflow. A
-  fit plan printed before the entrypoint is not part of that file.
+  fit plan printed before the entrypoint is not part of that file. A
+  non-zero exit does not write or replace `records/stdout.txt` and prints
+  no `record:` change line. Stderr from that run is in
+  `records/stderr.txt`, not in the diff.
 - **`record: empty records/stdout.txt`.** The entrypoint exited 0 and wrote
   nothing, so `run` exits 1. `check` can still exit 0. A command whose
   output was captured is not stdout until `main.py` writes it back. The

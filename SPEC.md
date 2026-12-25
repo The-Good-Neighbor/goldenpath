@@ -44,6 +44,11 @@ cost and ownership data is clean from day one.
 Out of scope for the first cut: a hosted control plane and a template
 marketplace. Drift detection, local Docker deploy, and a dry-run AWS App
 Runner deploy shipped as later tickets. GCP and Azure are not connected.
+The README section "Ways to use it" is the map of this version: run, an
+stdout record, an `ml-pipeline` entry command, a fit plan that still runs
+locally, the loopback page, local Docker and one AWS dry-run, compose, and
+targets. This version does not schedule a run, copy a data file, SSH to a
+homelab machine, filter printed lines, or rewrite an existing `main.py`.
 
 ## Metadata schema
 Single source of truth: `config/project.yaml` in each generated project.
@@ -143,7 +148,10 @@ The first run prints `record: wrote records/stdout.txt`. The same bytes print
 `record: changed records/stdout.txt` and a unified diff. The file is only
 stdout. Generated projects ignore `records/`. Remove that gitignore line to
 commit the file. A zero exit with no stdout prints
-`record: empty records/stdout.txt` and exits 1. `record: wrote`,
+`record: empty records/stdout.txt` and exits 1. A non-zero exit does not
+write or replace `records/stdout.txt` and prints no record-change line.
+The same recorded runs save stderr to `records/stderr.txt`. That file is
+not diffed and is not stored inside the stdout record. `record: wrote`,
 `record: unchanged`, and `record: changed` go to stderr, as the empty line
 does, so a script that does not end with a newline does not glue the status
 to its last line. `check` does not read `records/stdout.txt`. When `entry`,

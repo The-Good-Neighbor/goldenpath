@@ -185,6 +185,55 @@ class TestStdoutRecord(unittest.TestCase):
                 code = main(["run", str(project)])
             self.assertEqual(code, 3, err.getvalue())
             self.assertNotIn("record: empty", err.getvalue())
+            self.assertNotIn("record: wrote", err.getvalue())
+            self.assertNotIn("record: changed", err.getvalue())
+            self.assertFalse((project / "records" / "stdout.txt").exists())
+            self.assertTrue((project / "records" / "stderr.txt").is_file())
+
+    def test_nonzero_does_not_replace_stdout_and_stderr_is_stored(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, home = self._init(d)
+            self._meta(project, stdout_record=True)
+            script = project / "src" / "printed" / "main.py"
+            record = project / "records" / "stdout.txt"
+            stderr = project / "records" / "stderr.txt"
+            script.write_text(LINES)
+            with self._patch(home), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["run", str(project)]), 0)
+            self.assertEqual(record.read_text(), "line one\nline two\n")
+            script.write_text(
+                'import sys\nprint("partial")\nsys.stderr.write("boom\\n")\nraise SystemExit(4)\n'
+            )
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 4, out.getvalue() + err.getvalue())
+            self.assertIn("partial", out.getvalue())
+            self.assertIn("boom", err.getvalue())
+            self.assertNotIn("record:", err.getvalue())
+            self.assertNotIn("boom", record.read_text())
+            self.assertEqual(record.read_text(), "line one\nline two\n")
+            self.assertEqual(stderr.read_text(), "boom\n")
+            script.write_text('import sys\nsys.stderr.write("only-err\\n")\nraise SystemExit(5)\n')
+            fresh = project / "records"
+            record.unlink()
+            stderr.unlink()
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 5, err.getvalue())
+            self.assertNotIn("record:", err.getvalue())
+            self.assertFalse(record.exists())
+            self.assertEqual(stderr.read_text(), "only-err\n")
+            script.write_text('import sys\nprint("kept")\nsys.stderr.write("noted\\n")\n')
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+            self.assertEqual(record.read_text(), "kept\n")
+            self.assertNotIn("noted", record.read_text())
+            self.assertEqual(stderr.read_text(), "noted\n")
+            self.assertNotIn("noted", out.getvalue())
 
     def test_ml_pipeline_entry_writes_captured_stdout_back(self):
         with tempfile.TemporaryDirectory() as d:

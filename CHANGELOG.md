@@ -4,6 +4,13 @@
 
 First public cut. Not published to PyPI.
 
+- A recorded non-zero exit does not write or replace `records/stdout.txt`
+  and prints no record-change line. The same runs save stderr to
+  `records/stderr.txt`. That file is not part of the stdout diff. A zero
+  exit with no stdout still writes the empty record and exits 1.
+- README, the agent skill, and the spec now list the ways this version is
+  used. Behavior is unchanged. `ONBOARDING.md` marks the prompt and model
+  steps as design, not as commands.
 - `init`, `validate`, and `tags` require owner, project, cost center, and
   environment, and print those values as AWS tags, MLflow tags, Docker
   labels, and Kubernetes labels.

@@ -439,3 +439,202 @@ The printed lines are the result. Do not add a metric scraper or an MLflow
 requirement. The command stays in the local file. The public repo does not
 contain it.
 ```
+
+## Addendum ticket N (insert before Ticket M): a non-zero entry must not replace the record
+
+Context: a failing entry can print a partial result, or print nothing at
+all. Today run writes records/stdout.txt on every recorded run, so a
+failure replaces the last good record, and the stderr of a run is not
+stored anywhere.
+
+Prompt:
+```
+Ticket N: a non-zero entry must not replace records/stdout.txt, whether
+it printed nothing or a partial result.
+
+When the entry exits non-zero, do not write or replace
+records/stdout.txt; the status printed for such a run names no record
+change. If no record exists yet, do not create one from that failure.
+A zero exit with blank stdout still writes the empty record and still
+fails, exactly as before.
+
+Also write records/stderr.txt on every run, including a failure. The
+stdout record is not diffed against stderr, and stderr is not stored
+inside the stdout record. The generated gitignore already ignores
+records/, so nothing new is ignored.
+
+Keep the limits: no new key in config/project.yaml, no new
+environment variables (GOLDENPATH_* is already inherited by the
+command), no verification mode, no records walker, no filter, no
+scheduler, no data sync, no GPU flag, no MLflow metric, no migrator,
+and no edit of already-generated projects (they keep the old main.py
+until that file is edited).
+
+Tests: a non-zero entry that prints a line leaves an existing record
+untouched and writes records/stderr.txt; a non-zero entry that prints
+nothing, with no record yet, creates no record and still writes
+records/stderr.txt; a zero exit with blank stdout writes the empty
+record and exits 1; a successful run's stderr is stored and the stdout
+record is not diffed against it.
+
+Acceptance: from the repo, the suite passes under Python 3.11 or 3.12
+(python3 -m unittest discover -s tests -q; the system 3.9 is not a
+valid runner) and you show me the output; on a freshly generated
+ml-pipeline project the four cases above behave as specified; a short
+summary of files changed plus how I can try it by hand.
+```
+
+## Addendum ticket M (insert after Ticket N): do not rewrite a venv python
+
+Context: the generated ml-pipeline entrypoint rewrites the first word of
+the entry command to the current interpreter when that word's filename is
+python or starts with python3 (the `_argv` helper in
+templates/ml-pipeline/main.py, the only template that has the rewrite).
+A command that names `.../.venv/bin/python3` is therefore run by the
+interpreter that installed goldenpath, not the one the command named.
+Bare `python3` must keep meaning the current interpreter.
+
+Prompt:
+```
+Ticket M: stop the generated ml-pipeline entrypoint from rewriting an
+interpreter the command itself names.
+
+The rewrite lives only in templates/ml-pipeline/main.py. The agent and
+data-pipeline templates do not have it and must not gain it.
+
+New rule for the first word of the entry command: rewrite it to the
+current interpreter only when the word is exactly "python" or exactly
+"python3" (no path separator in the word). A word containing a path
+separator names an interpreter; leave it as-is and run it as given.
+"python3.12" is another name, not a path: today it is rewritten because
+of the startswith check, and after this ticket it is left as-is and run
+as named. A bare "python3" still means the current interpreter.
+
+Keep the limits: no new key in config/project.yaml, no migrator, and no
+re-init or edit of already-generated projects (they keep the old
+main.py until that file is edited). This ticket does not decide when
+records/stdout.txt is written or replaced, and it must not undo a
+baseline rule from an earlier ticket. entry_cwd and entry_file
+behavior is unchanged.
+
+Add this check, without rewriting the file: exit 1 when the command's
+first word contains a path separator and main.py still rewrites a
+python3 filename. A bare python3 does not trip it. Do not migrate
+existing projects.
+
+Update the contract where it is written: the "a leading `python` or
+`python3`" line in SPEC.md, the same line in
+.agents/skills/goldenpath/SKILL.md, and the two README sentences that
+describe the rewrite. The "Ways to use it" section says a leading
+`python` or `python3` means this interpreter, including when that word
+is a path whose filename is python3, and the quickstart says a leading
+`python` or `python3` is this interpreter. Change both to the new rule:
+only a bare `python` or `python3` is rewritten, and a path is run as
+given. Do not delete those sections.
+
+Tests, in the existing unittest suite, stdlib only. One proof that the
+path was not rewritten: an executable stub named "python3" in a
+temporary directory that prints one fixed line and exits 0. The entry
+names that stub by path. The record must contain the stub's line.
+A bare "python3 ..." command runs the current interpreter. An
+executable stub named "python3.12" in the temporary directory must be
+created and its own line shown in the record. No test may name a real
+virtualenv, a real project, or a home-directory path.
+
+Acceptance: from the repo, the suite passes under Python 3.11 or 3.12
+(python3 -m unittest discover -s tests -q; the system 3.9 is not a valid
+runner) and you show me the output; on a freshly generated ml-pipeline
+project the stub, bare python3, and python3.12 entries behave as
+specified; the record status lines are unchanged; the new check exits
+1 for the old rewrite on a path entry and not for a bare python3; a
+short summary of files changed plus how I can try it by hand.
+```
+
+## Addendum ticket O (insert after Ticket M): the run's sidecar verdict
+
+Context: the status lines (record: wrote / unchanged / changed / empty)
+are printed once and not stored. After a run that updates the baseline,
+there is no way to tell later what the last recorded run was.
+
+Prompt:
+```
+Ticket O: after a run that is allowed to update the baseline, write a
+sidecar at records/status.txt. It is not records/stdout.txt.
+
+The sidecar holds: the verdict (wrote, unchanged, changed, or empty),
+the exit code, the time, a hash of the stdout file, and the owner,
+project, cost center, and environment used for that run. Write it
+after the stdout write.
+
+A non-zero run does not change those baseline fields. It records the
+time, the exit code, and that the baseline was kept. An unchanged run
+may refresh the time. The sidecar does not have to stay
+byte-for-byte identical across unchanged runs.
+
+Keep the limits: no new key in config/project.yaml, no new environment
+variables (GOLDENPATH_* is already inherited by the command), no
+verification mode, no records walker, no filter, no scheduler, no data
+sync, no GPU flag, no MLflow metric, no migrator, and no edit of
+already-generated projects (they keep the old main.py until that file
+is edited).
+
+Tests: after a run that updates the record, the sidecar exists and its
+hash matches the stdout file and its verdict is the status just
+printed; an unchanged run keeps the sidecar's baseline fields and may
+refresh the time; a non-zero run keeps the baseline fields and records
+the time, the exit code, and that the baseline was kept.
+
+Acceptance: from the repo, the suite passes under Python 3.11 or 3.12
+(python3 -m unittest discover -s tests -q; the system 3.9 is not a
+valid runner) and you show me the output; on a freshly generated
+ml-pipeline project the three cases above hold; a short summary of
+files changed plus how I can try it by hand.
+```
+
+## Addendum ticket P (insert after Ticket O): a read-only status
+
+Context: the sidecar from Ticket O stores the last run's verdict, exit
+code, and hash. There is no way to look at a project without running
+it.
+
+Prompt:
+```
+Ticket P: add a read-only command, goldenpath status, that prints the
+project name, records/status.txt, and whether the hash matches.
+
+It does not start the entry, does not write a file, and does not walk
+from the home directory. When the sidecar is missing, it says so and
+exits 0.
+
+check: check does not fail when no stdout record exists. When
+records/stdout.txt and the sidecar both exist, check exits 1 if the
+hash does not match, or if the sidecar's owner, project, cost center,
+or environment differs from config/project.yaml. check still does not
+run the command or rewrite files.
+
+In the README "Ways to use it" section, name the main path as
+scaffold, check, run, and status. Describe the machine fit, deploy,
+the loopback page, and compose as previews. A fit plan is advisory
+and the run stays on this machine. Do not remove those commands.
+
+Keep the limits: no new key in config/project.yaml, no new environment
+variables (GOLDENPATH_* is already inherited by the command), no
+verification mode, no records walker, no filter, no scheduler, no data
+sync, no GPU flag, no MLflow metric, no migrator, and no edit of
+already-generated projects (they keep the old main.py until that file
+is edited).
+
+Tests: status on a project with a matching sidecar prints the name,
+the sidecar, and a matching hash and exits 0; a stale sidecar (hash
+mismatch) shows the mismatch; a missing sidecar is said and exits 0;
+check exits 1 on a mismatch or on a sidecar whose owner, project, cost
+center, or environment differs from config/project.yaml, and does not
+fail when no record exists.
+
+Acceptance: from the repo, the suite passes under Python 3.11 or 3.12
+(python3 -m unittest discover -s tests -q; the system 3.9 is not a
+valid runner) and you show me the output; on a freshly generated
+ml-pipeline project the cases above hold; the README "Ways to use it"
+section reads as specified and no listed command was removed; a short
+summary of files changed plus how I can try it by hand.
+```
