@@ -266,6 +266,46 @@ class TestStdoutRecord(unittest.TestCase):
             self.assertEqual((project / "records" / "stdout.txt").read_text(), "line one\n")
             self.assertNotIn("accuracy", text)
 
+    def test_a_path_python_is_not_rewritten_and_a_bare_one_is(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / "home"
+            home.mkdir()
+            bindir = Path(d) / "bin"
+            bindir.mkdir()
+            stub = bindir / "python3"
+            stub.write_text("#!/bin/sh\necho from-stub\n")
+            stub.chmod(0o755)
+            other = bindir / "python3.12"
+            other.write_text("#!/bin/sh\necho from-312\n")
+            other.chmod(0o755)
+            with self._patch(home):
+                self.assertEqual(main(["init", "wrapped", "--owner", "adam",
+                                       "--template", "ml-pipeline", "--output", d]), 0)
+            project = Path(d) / "wrapped"
+            self._meta(project, stdout_record=True, entry=str(stub))
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+            self.assertIn("record: wrote records/stdout.txt", err.getvalue())
+            self.assertEqual((project / "records" / "stdout.txt").read_text(), "from-stub\n")
+            self._meta(project, entry='python3 -c "import sys; print(sys.executable)"')
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+            self.assertIn("record: changed", err.getvalue())
+            self.assertEqual(
+                (project / "records" / "stdout.txt").read_text().strip(),
+                sys.executable,
+            )
+            self._meta(project, entry=str(other))
+            out, err = io.StringIO(), io.StringIO()
+            with self._patch(home), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["run", str(project)])
+            self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+            self.assertEqual((project / "records" / "stdout.txt").read_text(), "from-312\n")
+
     def test_entry_must_be_a_command_string(self):
         with tempfile.TemporaryDirectory() as d:
             project, home = self._init(d)

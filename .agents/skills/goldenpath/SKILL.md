@@ -27,7 +27,7 @@ goldenpath package itself must not depend on MLflow. Generated projects may.
 The README section of the same name is the map. This version can:
 
 - Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `doctor`, `check`). An optional policy file can restrict the fields.
-- Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. A leading `python` or `python3` means this interpreter.
+- Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. Every printed line is kept.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
@@ -89,7 +89,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
-| `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0` or captures a command without writing it back. Never rewrites. |
+| `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Never rewrites. |
 | `compose` | pins, inputs, and profiles ok. Writes nothing. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
 | `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
 | `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
@@ -124,8 +124,9 @@ a GPU run. Those lines are not stored in `records/stdout.txt`. They do not
 stop the run. `stdout_record` must be true or false. When it is true,
 `run` saves stdout to `records/stdout.txt` and prints a diff. It does not
 use MLflow. `entry` is a command string. The `ml-pipeline` entrypoint runs
-it without a shell and writes the captured stdout back. A leading `python`
-or `python3` means this interpreter. No `entry` prints `entry: not set`.
+it without a shell and writes the captured stdout back. Only a bare
+`python` or `python3` is rewritten to this interpreter. A path is run as
+given. No `entry` prints `entry: not set`.
 Optional `entry_cwd` is that command's working directory. A relative path
 is relative to the project. An absolute path is used as given. With no
 `entry_cwd`, the command runs in the project directory. `check` does not
@@ -257,6 +258,10 @@ Match the stderr line, then do that one thing.
   the entrypoint is still the old file. Replace that `main.py` with one
   that writes captured stdout back and does not log `accuracy=1.0`. `check`
   does not rewrite it. `doctor --fix` does not either.
+- **`error: src/<package>/main.py rewrites a python3 filename`.** The
+  command's first word is a path, and `main.py` still rewrites every
+  filename that starts with `python3`. A bare `python3` does not do this.
+  Edit that `main.py`. `check` does not rewrite it.
 - **`entry: not set`.** This was `ml-pipeline` with no `entry` command.
   Put the command that already prints in `config/project.yaml`, then
   `goldenpath run`. The template writes that command's stdout back. It

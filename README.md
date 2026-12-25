@@ -42,8 +42,8 @@ dependencies.
 - `ml-pipeline` does not need MLflow. Set `entry` to a command that already
   prints, or set `entry_file: config/entry.local` and put the command in
   that gitignored file. Set one of those, not both. The command is not a
-  shell. A leading `python` or `python3` means this interpreter, including
-  when that word is a path whose filename is `python3`. Captured stdout and
+  shell. Only a bare `python` or `python3` is rewritten to this interpreter.
+  A path is run as given. Captured stdout and
   stderr are written back. `entry_cwd` is the working directory. No `entry`
   prints `entry: not set` and exits 0. An existing project keeps its old
   `main.py` until that file is edited. `check` and `doctor` do not rewrite it.
@@ -153,7 +153,8 @@ If that import is missing, the entrypoint prints the same next step instead
 of a traceback. `ml-pipeline` does not need MLflow to run. Set `entry` in
 `config/project.yaml` to the command that already prints. The generated
 entrypoint runs that command without a shell and writes its stdout and
-stderr back. A leading `python` or `python3` is this interpreter. It does
+stderr back. Only a bare `python` or `python3` is rewritten to this
+interpreter. A path is run as given. It does
 not log a dummy metric. With no `entry`, it prints `entry: not set` and
 exits 0. Set `entry` or `entry_file`, not both.
 Optional `entry_cwd` is that command's working directory. A relative path

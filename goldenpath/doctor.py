@@ -1,5 +1,6 @@
 """Check generated files still match config/project.yaml. Never edits that file."""
 import re
+import shlex
 from pathlib import Path
 import yaml
 from .schema import LOCAL_ENTRY, TEMPLATES, validate_metadata
@@ -269,6 +270,11 @@ def entrypoint_problems(path):
             f"error: {rel} captures a command and does not write it back. "
             "check does not rewrite main.py."
         )
+    if _rewrites_named_python(text) and _command_names_a_path(root, meta):
+        found.append(
+            f"error: {rel} rewrites a python3 filename. "
+            "The command names a path. check does not rewrite main.py."
+        )
     return found
 
 
@@ -287,6 +293,45 @@ def _dummy_accuracy(text):
         'log_metric("accuracy", 1.0)' in text
         or "log_metric('accuracy', 1.0)" in text
     )
+
+
+def _rewrites_named_python(text):
+    """The old entrypoint rewrote any filename that started with python3."""
+    return (
+        '.startswith("python3")' in text
+        or ".startswith('python3')" in text
+    )
+
+
+def _command_names_a_path(root, meta):
+    """True when the configured command's first word contains a path separator.
+
+    A missing entry file is not a failure here. check does not require it.
+    A bare python3 does not trip this.
+    """
+    command = ""
+    entry = meta.get("entry")
+    if isinstance(entry, str) and entry.strip():
+        command = entry.strip()
+    else:
+        pointer = meta.get("entry_file")
+        if isinstance(pointer, str) and pointer.strip():
+            path = root / pointer.strip()
+            if path.is_file():
+                try:
+                    command = path.read_text().strip()
+                except OSError:
+                    command = ""
+    if not command:
+        return False
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        return False
+    if not argv:
+        return False
+    word = argv[0]
+    return "/" in word or "\\" in word
 
 
 def _swallows_capture(text):

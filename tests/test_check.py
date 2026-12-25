@@ -100,6 +100,44 @@ class TestCheck(unittest.TestCase):
             self.assertEqual(main(["doctor", str(dest), "--fix"]), 0)
             self.assertEqual(script.read_bytes(), before)
 
+    def test_old_rewrite_fails_only_when_the_command_names_a_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / GOOD["name"]
+            generate(GOOD, dest)
+            script = dest / "src" / "churn_model" / "main.py"
+            script.write_text(
+                "from pathlib import Path\n"
+                "name = Path(argv[0]).name\n"
+                "if name == 'python' or name.startswith('python3'):\n"
+                "    pass\n"
+            )
+            before = script.read_bytes()
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["entry"] = 'python3 -c "print(1)"'
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            self.assertEqual(main(["check", str(dest)]), 0)
+            self.assertEqual(script.read_bytes(), before)
+            meta["entry"] = str(Path(d) / "bin" / "python3")
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main(["check", str(dest)])
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertIn("rewrites a python3 filename", err.getvalue())
+            self.assertIn("does not rewrite main.py", err.getvalue())
+            self.assertEqual(script.read_bytes(), before)
+            self.assertEqual(main(["doctor", str(dest)]), 0)
+            self.assertEqual(main(["doctor", str(dest), "--fix"]), 0)
+            self.assertEqual(script.read_bytes(), before)
+            fresh = Path(d) / "fresh"
+            generate(GOOD, fresh)
+            yaml_path = fresh / "config" / "project.yaml"
+            fresh_meta = yaml.safe_load(yaml_path.read_text())
+            fresh_meta["entry"] = str(Path(d) / "bin" / "python3")
+            yaml_path.write_text(yaml.safe_dump(fresh_meta, sort_keys=False))
+            self.assertEqual(main(["check", str(fresh)]), 0)
+
     def test_accuracy_without_a_command_or_record_does_not_fail_check(self):
         with tempfile.TemporaryDirectory() as d:
             dest = Path(d) / GOOD["name"]

@@ -4,6 +4,11 @@
 
 First public cut. Not published to PyPI.
 
+- An `ml-pipeline` command rewrites only a bare `python` or `python3`.
+  A path, including one whose filename is `python3`, runs as given.
+  `check` exits 1, and does not rewrite the file, when the command names
+  a path and `main.py` still rewrites a `python3` filename. A bare
+  `python3` does not trip that check.
 - A recorded non-zero exit does not write or replace `records/stdout.txt`
   and prints no record-change line. The same runs save stderr to
   `records/stderr.txt`. That file is not part of the stdout diff. A zero

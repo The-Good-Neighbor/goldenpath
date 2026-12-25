@@ -45,11 +45,12 @@ def _workdir(root, meta):
     return path
 
 def _argv(command):
+    """Rewrite only a bare python or python3. A path runs as given."""
     argv = shlex.split(command)
     if not argv:
         return argv
-    name = Path(argv[0]).name
-    if name == "python" or name.startswith("python3"):
+    word = argv[0]
+    if word == "python" or word == "python3":
         argv[0] = sys.executable
     return argv
 

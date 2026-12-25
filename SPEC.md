@@ -128,7 +128,8 @@ The default agent still exits 0 when MLflow is not installed.
 this interpreter before run, and a missing import prints that same next step
 instead of a traceback. `ml-pipeline` reads an optional `entry` command from
 `config/project.yaml`, runs it without a shell, and writes the captured
-stdout and stderr back. A leading `python` or `python3` is this interpreter.
+stdout and stderr back. Only a bare `python` or `python3` is rewritten to
+this interpreter. A path is run as given.
 No `entry` prints `entry: not set` and exits 0. It does not log a dummy
 metric and it does not require MLflow. `entry` must be a command string when
 it is set. Optional `entry_cwd` is the command's working directory. A
