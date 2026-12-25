@@ -4,6 +4,11 @@
 
 First public cut. Not published to PyPI.
 
+- A recorded run writes `records/status.txt` after the stdout decision:
+  verdict, exit code, time, a hash of `records/stdout.txt`, and the owner,
+  project, cost center, and environment. A non-zero exit does not change
+  those baseline fields. It records the time, the exit code, and that the
+  baseline was kept. An unchanged run may refresh the time.
 - An `ml-pipeline` command rewrites only a bare `python` or `python3`.
   A path, including one whose filename is `python3`, runs as given.
   `check` exits 1, and does not rewrite the file, when the command names

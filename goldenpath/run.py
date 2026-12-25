@@ -1,8 +1,10 @@
 """Run a generated project's entrypoint. Does not import MLflow."""
 import difflib
+import hashlib
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 import yaml
 from .doctor import _expected_env, _locate
 from .schema import TEMPLATES, validate_metadata
@@ -11,6 +13,12 @@ from .templates import TemplateError, template_names
 
 RECORD = "records/stdout.txt"
 STDERR_RECORD = "records/stderr.txt"
+STATUS = "records/status.txt"
+_STATUS_FIELDS = (
+    "verdict", "exit_code", "time", "stdout_sha256",
+    "owner", "project", "cost_center", "environment",
+    "baseline_kept", "last_exit_code",
+)
 
 def _allowed_templates():
     try:
@@ -28,7 +36,9 @@ def run_project(path, capture=False, record=False, target=None):
     prints a diff against the previous file. A non-zero exit does not write
     or replace that file, and it prints no record-change line. The same runs
     save stderr to records/stderr.txt, which is not part of the diff.
-    It does not import MLflow.
+    A run that updates the baseline then writes records/status.txt.
+    A non-zero run leaves those baseline fields and records that the
+    baseline was kept. It does not import MLflow.
     target names a registry entry. --target wins over compute_target. The fit
     plan is printed, then the entrypoint runs on this machine. Nothing is copied.
     An unknown name exits 2 before the entrypoint. A fit error does not.
@@ -101,13 +111,22 @@ def run_project(path, capture=False, record=False, target=None):
         # A failed entry must not replace the stdout baseline, even when it
         # printed a partial line. No record-change status is printed.
         if proc.returncode != 0:
+            problem = _write_status(root, meta, kept=True, exit_code=proc.returncode)
+            if problem:
+                print(f"error: {problem}", file=sys.stderr)
+                return proc.returncode or 2
             return proc.returncode
-        problem = _write_record(root, stdout, proc.returncode)
+        problem, verdict = _write_record(root, stdout, proc.returncode)
         if problem:
             print(f"error: {problem}", file=sys.stderr)
             return proc.returncode or 2
+        code = 1 if verdict == "empty" else proc.returncode
+        problem = _write_status(root, meta, kept=False, exit_code=code, verdict=verdict)
+        if problem:
+            print(f"error: {problem}", file=sys.stderr)
+            return code or 2
         # check does not read the record, so a zero exit with no stdout is reported here.
-        if not stdout.strip():
+        if verdict == "empty":
             return 1
     return proc.returncode
 
@@ -181,7 +200,7 @@ def _write_stderr(root, text):
 
 
 def _write_record(root, text, returncode):
-    """Save stdout. Return an error string, or None. The file is only stdout.
+    """Save stdout. Return (error or None, verdict or None). The file is only stdout.
 
     A zero exit with no stdout prints record: empty. check never sees this.
     """
@@ -193,10 +212,10 @@ def _write_record(root, text, returncode):
         if previous is None:
             path.write_text(text)
             _record_status(blank, "wrote")
-            return None
+            return None, "empty" if blank else "wrote"
         if previous == text:
             _record_status(blank, "unchanged")
-            return None
+            return None, "empty" if blank else "unchanged"
         path.write_text(text)
         _record_status(blank, "changed")
         diff = "".join(difflib.unified_diff(
@@ -209,7 +228,62 @@ def _write_record(root, text, returncode):
             diff += "\n"
         sys.stdout.write(diff)
     except OSError as exc:
-        return f"could not write the record: {exc}"
+        return f"could not write the record: {exc}", None
+    return None, "empty" if blank else "changed"
+
+
+def _now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _read_status(root):
+    path = root / STATUS
+    found = {}
+    if not path.is_file():
+        return found
+    for line in path.read_text().splitlines():
+        if ": " not in line:
+            continue
+        key, value = line.split(": ", 1)
+        found[key] = value
+    return found
+
+
+def _write_status(root, meta, kept, exit_code, verdict=None):
+    """Write records/status.txt after the stdout decision. Not the stdout file.
+
+    A non-zero run, and an unchanged run, keep the baseline fields.
+    An unchanged run may refresh the time. A failure records that the
+    baseline was kept.
+    """
+    previous = _read_status(root)
+    if kept or verdict == "unchanged":
+        data = {key: previous.get(key, "") for key in _STATUS_FIELDS}
+        data["time"] = _now()
+        data["baseline_kept"] = "yes" if kept else "no"
+        data["last_exit_code"] = str(exit_code)
+    else:
+        stdout = root / RECORD
+        digest = hashlib.sha256(stdout.read_bytes()).hexdigest() if stdout.is_file() else ""
+        data = {
+            "verdict": verdict or "",
+            "exit_code": str(exit_code),
+            "time": _now(),
+            "stdout_sha256": digest,
+            "owner": str(meta.get("owner", "")),
+            "project": str(meta.get("project", "")),
+            "cost_center": str(meta.get("cost_center", "")),
+            "environment": str(meta.get("environment", "")),
+            "baseline_kept": "no",
+            "last_exit_code": str(exit_code),
+        }
+    text = "".join(f"{key}: {data.get(key, '')}\n" for key in _STATUS_FIELDS)
+    path = root / STATUS
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    except OSError as exc:
+        return f"could not write the status record: {exc}"
     return None
 
 

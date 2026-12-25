@@ -28,7 +28,7 @@ The README section of the same name is the map. This version can:
 
 - Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `doctor`, `check`). An optional policy file can restrict the fields.
 - Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
-- Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. Every printed line is kept.
+- Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
 - Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. `connect aws` stores a profile name, not a key.

@@ -1,5 +1,5 @@
 """Stdout record without MLflow. Printed lines are not an order."""
-import contextlib, io, os, subprocess, sys, tempfile, unittest
+import contextlib, hashlib, io, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import yaml
@@ -265,6 +265,67 @@ class TestStdoutRecord(unittest.TestCase):
             self.assertIn("record: wrote records/stdout.txt", err.getvalue())
             self.assertEqual((project / "records" / "stdout.txt").read_text(), "line one\n")
             self.assertNotIn("accuracy", text)
+
+    def _status(self, project):
+        found = {}
+        for line in (project / "records" / "status.txt").read_text().splitlines():
+            key, value = line.split(": ", 1)
+            found[key] = value
+        return found
+
+    def test_status_sidecar_follows_the_baseline(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d) / "home"
+            home.mkdir()
+            with self._patch(home):
+                self.assertEqual(main(["init", "wrapped", "--owner", "adam",
+                                       "--template", "ml-pipeline", "--output", d]), 0)
+            project = Path(d) / "wrapped"
+            meta = self._meta(project, stdout_record=True)
+            script = project / "src" / "wrapped" / "main.py"
+            script.write_text('print("line one")\n')
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                self.assertEqual(main(["run", str(project)]), 0)
+            status = self._status(project)
+            digest = hashlib.sha256((project / "records" / "stdout.txt").read_bytes()).hexdigest()
+            self.assertEqual(status["verdict"], "wrote")
+            self.assertIn("record: wrote", err.getvalue())
+            self.assertEqual(status["stdout_sha256"], digest)
+            self.assertEqual(status["exit_code"], "0")
+            self.assertEqual(status["baseline_kept"], "no")
+            self.assertEqual(status["owner"], meta["owner"])
+            self.assertEqual(status["project"], meta["project"])
+            self.assertEqual(status["cost_center"], meta["cost_center"])
+            self.assertEqual(status["environment"], meta["environment"])
+            first_time = status["time"]
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                self.assertEqual(main(["run", str(project)]), 0)
+            again = self._status(project)
+            self.assertIn("record: unchanged", err.getvalue())
+            self.assertEqual(again["verdict"], "wrote")
+            self.assertEqual(again["stdout_sha256"], digest)
+            self.assertEqual(again["exit_code"], "0")
+            self.assertEqual(again["owner"], status["owner"])
+            self.assertEqual(again["baseline_kept"], "no")
+            self.assertGreaterEqual(again["time"], first_time)
+            script.write_text('import sys\nprint("partial")\nraise SystemExit(4)\n')
+            err = io.StringIO()
+            with self._patch(home), contextlib.redirect_stderr(err):
+                self.assertEqual(main(["run", str(project)]), 4)
+            self.assertNotIn("record:", err.getvalue())
+            failed = self._status(project)
+            self.assertEqual(failed["verdict"], "wrote")
+            self.assertEqual(failed["stdout_sha256"], digest)
+            self.assertEqual(failed["exit_code"], "0")
+            self.assertEqual(failed["owner"], status["owner"])
+            self.assertEqual(failed["baseline_kept"], "yes")
+            self.assertEqual(failed["last_exit_code"], "4")
+            self.assertEqual(
+                (project / "records" / "stdout.txt").read_text(),
+                "line one\n",
+            )
 
     def test_a_path_python_is_not_rewritten_and_a_bare_one_is(self):
         with tempfile.TemporaryDirectory() as d:

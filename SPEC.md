@@ -152,7 +152,12 @@ commit the file. A zero exit with no stdout prints
 `record: empty records/stdout.txt` and exits 1. A non-zero exit does not
 write or replace `records/stdout.txt` and prints no record-change line.
 The same recorded runs save stderr to `records/stderr.txt`. That file is
-not diffed and is not stored inside the stdout record. `record: wrote`,
+not diffed and is not stored inside the stdout record. After the stdout
+decision, the run writes `records/status.txt` with the verdict, exit code,
+time, a hash of the stdout file, and the owner, project, cost center, and
+environment. A non-zero exit does not change those baseline fields. It
+records the time, the exit code, and that the baseline was kept. An
+unchanged run may refresh the time. `record: wrote`,
 `record: unchanged`, and `record: changed` go to stderr, as the empty line
 does, so a script that does not end with a newline does not glue the status
 to its last line. `check` does not read `records/stdout.txt`. When `entry`,

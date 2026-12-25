@@ -56,7 +56,13 @@ print `record: unchanged` and are not rewritten. A difference prints
 `record: empty` and exits 1. A non-zero exit does not write or replace
 that file, and it prints no record-change line. The same recorded runs
 save stderr to `records/stderr.txt`. That file is not part of the diff.
-Those status lines go to stderr and are not stored. Every printed line
+The same recorded runs write `records/status.txt` after the stdout
+decision. It holds the verdict, the exit code, the time, a hash of the
+stdout file, and the owner, project, cost center, and environment. A
+non-zero exit does not change those baseline fields. It records the
+time, the exit code, and that the baseline was kept.
+Those status lines go to stderr and are not stored in the stdout file.
+The sidecar stores the verdict. Every printed line
 is kept. Generated projects ignore `records/`.
 `check` does not read the record. The CPU lines below are not part of it.
 Without the field and without `--record`, run is unchanged.
