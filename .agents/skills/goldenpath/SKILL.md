@@ -4,7 +4,7 @@ description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
   agent, or data-pipeline project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
-  doctor, check, deploy, connect aws, compose, upgrade, run, list targets, discover this machine, onboard targets, or open the local UI for a goldenpath project, fix a policy or metadata
+  doctor, check, status, deploy, connect aws, compose, upgrade, run, list targets, discover this machine, onboard targets, or open the local UI for a goldenpath project, fix a policy or metadata
   error, add a template, check a composition of pinned modules, or explain why Docker, CI, MLflow, or Kubernetes
   tags do not match config/project.yaml.
 ---
@@ -28,7 +28,7 @@ The README section of the same name is the map. This version can:
 
 - Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `doctor`, `check`). An optional policy file can restrict the fields.
 - Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
-- Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept.
+- Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
 - Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. `connect aws` stores a profile name, not a key.
@@ -55,6 +55,7 @@ goldenpath tags <project> --format all    # aws | mlflow | docker | k8s
 goldenpath doctor <project>               # report drift; change nothing
 goldenpath doctor <project> --fix         # rewrite derived files only
 goldenpath check <project>                # validate, then doctor; no rewrite
+goldenpath status <project>               # sidecar and hash; does not run
 goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
 goldenpath connect aws                    # save a profile or env reference
@@ -89,7 +90,8 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
-| `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Never rewrites. |
+| `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Also 1 when both `records/stdout.txt` and `records/status.txt` exist and the hash mismatches, or the sidecar's owner, project, cost center, or environment differs from `config/project.yaml`. A missing record does not fail. Never rewrites. Never runs the entry. |
+| `status` | project name, the sidecar, and `hash: matches`. A missing sidecar is said. | 1: the hash does not match the stdout file. 2: yaml missing or not YAML. Does not run the entry or write a file. |
 | `compose` | pins, inputs, and profiles ok. Writes nothing. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
 | `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
 | `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
@@ -228,11 +230,16 @@ Match the stderr line, then do that one thing.
   prints `record: changed records/stdout.txt` and a diff, or
   `record: unchanged` when the bytes match and the file is left as it was.
   Those status lines go to stderr, including `record: empty`. They are not
-  part of the recorded stdout. `check` does not rewrite the entrypoint.
-  When `entry`, `entry_file`, or `stdout_record` is set, `check` reads
-  `main.py` and exits 1 if it still logs `accuracy=1.0` or captures a
-  command without writing it back. It does not rewrite that file. Without
-  those fields it does not read `main.py`. `doctor` does not edit `main.py`.
+  part of the recorded stdout. `check` does not rewrite the entrypoint
+  and does not run it. When `entry`, `entry_file`, or `stdout_record` is
+  set, `check` reads `main.py` and exits 1 if it still logs `accuracy=1.0`
+  or captures a command without writing it back. It does not rewrite that
+  file. Without those fields it does not read `main.py`. When both
+  `records/stdout.txt` and `records/status.txt` exist, `check` exits 1 if
+  the hash mismatches or the four identity fields differ from
+  `config/project.yaml`. A missing record does not fail `check`.
+  `goldenpath status` prints the name, the sidecar, and whether the hash
+  matches. It does not run or write. `doctor` does not edit `main.py`.
   Pass `--record` or set `stdout_record: true`. Neither imports MLflow. A
   fit plan printed before the entrypoint is not part of that file. A
   non-zero exit does not write or replace `records/stdout.txt` and prints

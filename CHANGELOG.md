@@ -4,6 +4,11 @@
 
 First public cut. Not published to PyPI.
 
+- `goldenpath status` prints the project name, `records/status.txt`, and
+  whether the hash matches. It does not run the entrypoint or write a file.
+  A missing sidecar exits 0. When both record files exist, `check` exits 1
+  if the hash or the four identity fields disagree. A missing record does
+  not fail `check`.
 - A recorded run writes `records/status.txt` after the stdout decision:
   verdict, exit code, time, a hash of `records/stdout.txt`, and the owner,
   project, cost center, and environment. A non-zero exit does not change

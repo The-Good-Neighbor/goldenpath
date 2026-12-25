@@ -19,8 +19,10 @@ upstream of all of them that makes clean tags unavoidable.
 
 ## Ways to use it
 
-Each of these is in this version. The first run is still `init`, then `run`.
-The rest are optional. There is no hosted control plane.
+The main path is scaffold, check, run, and status. Machine fit, deploy,
+the loopback page, and compose are previews in this version. A fit plan
+is advisory and the run stays on this machine. There is no hosted control
+plane.
 
 **Stamp a project and keep the tags honest.** `init` writes owner, project,
 cost center, and environment into `config/project.yaml`. `tags` prints that
@@ -64,7 +66,15 @@ time, the exit code, and that the baseline was kept.
 Those status lines go to stderr and are not stored in the stdout file.
 The sidecar stores the verdict. Every printed line
 is kept. Generated projects ignore `records/`.
-`check` does not read the record. The CPU lines below are not part of it.
+`goldenpath status` prints the project name, that sidecar, and whether
+the hash matches. It does not run the entrypoint or write a file. A
+missing sidecar is said and the command exits 0. A hash mismatch is
+shown and the command exits 1. When both `records/stdout.txt` and the
+sidecar exist, `check` exits 1 if the hash does not match or the
+sidecar's owner, project, cost center, or environment differs from
+`config/project.yaml`. `check` does not fail when no stdout record
+exists, and it still does not run the command or rewrite a file.
+The CPU lines below are not part of the stdout file.
 Without the field and without `--record`, run is unchanged.
 
 **See whether a machine fits, then run here anyway.** `targets` lists a
@@ -141,6 +151,7 @@ goldenpath tags churn-model --format all   # aws | mlflow | docker | k8s
 goldenpath doctor churn-model              # Dockerfile, CI env, README vs project.yaml
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails
+goldenpath status churn-model              # sidecar and hash; does not run
 goldenpath deploy churn-model               # local Docker dry-run; add --apply to run it
 goldenpath connect aws                     # optional; saves a profile or env reference
 goldenpath deploy churn-model --target aws # optional dry-run; add --apply to create
@@ -180,8 +191,9 @@ wrote nothing prints `record: empty records/stdout.txt` and exits 1.
 A non-zero exit does not write or replace `records/stdout.txt` and prints
 no record-change line. Recorded runs also save stderr to
 `records/stderr.txt`, which is not part of the diff.
-`check` does not look at `records/stdout.txt`, so an empty record can still
-leave check at 0. The `record:` status lines go to stderr. It does not
+An empty record can still leave `check` at 0. `check` reads
+`records/stdout.txt` only when `records/status.txt` is also present, and
+then only to compare the hash. The `record:` status lines go to stderr. It does not
 import or install MLflow. Without the field and without `--record`, run is
 unchanged, including the agent first run. When `entry`, `entry_file`, or
 `stdout_record` is set, `check` reads `main.py` and exits 1 if it still logs

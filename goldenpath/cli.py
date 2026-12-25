@@ -12,7 +12,7 @@ from .connect import connect_aws
 from .deploy import run_deploy
 from .defaults import default_owner
 from .policy import PolicyError, discover_policy, enforce_policy
-from .run import run_project
+from .run import record_problems, report_status, run_project
 from .onboard import ask_loopback, loopback_endpoints, onboard
 from .probe import discover_to
 from .targets import TargetError, assess, discover_targets, format_plan, format_registry
@@ -188,6 +188,10 @@ def cmd_run(a):
         target=getattr(a, "target", None),
     )
 
+def cmd_status(a):
+    """Print the sidecar. Do not start the entry or write a file."""
+    return report_status(a.path)
+
 def cmd_ui(a):
     return serve(a.root, a.port)
 
@@ -212,11 +216,13 @@ def cmd_check(a):
         return 2
     doctor_code = cmd_doctor(a, announce=False)
     stale = []
+    drifted = []
     if validate_code == 0 and doctor_code != 2:
         stale = entrypoint_problems(a.path)
-        for line in stale:
+        drifted = record_problems(a.path)
+        for line in stale + drifted:
             print(line, file=sys.stderr)
-    code = validate_code or doctor_code or (1 if stale else 0)
+    code = validate_code or doctor_code or (1 if stale or drifted else 0)
     if code == 0:
         try:
             meta = _load(a.path)
@@ -295,6 +301,9 @@ def main(argv=None):
     r.add_argument("--target",
                    help="print the fit plan for this registry name, then run locally. Does not copy.")
     r.set_defaults(fn=cmd_run)
+    st = sub.add_parser("status", help="print the run sidecar and whether its hash matches")
+    st.add_argument("path", nargs="?", default=".")
+    st.set_defaults(fn=cmd_status)
     ui_parser = sub.add_parser("ui", help="open a local page for projects in this folder")
     ui_parser.add_argument("--root", default=".", help="folder to list (default: .)")
     ui_parser.add_argument("--port", type=int, default=8765)

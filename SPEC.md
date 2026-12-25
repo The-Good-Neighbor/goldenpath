@@ -44,11 +44,12 @@ cost and ownership data is clean from day one.
 Out of scope for the first cut: a hosted control plane and a template
 marketplace. Drift detection, local Docker deploy, and a dry-run AWS App
 Runner deploy shipped as later tickets. GCP and Azure are not connected.
-The README section "Ways to use it" is the map of this version: run, an
-stdout record, an `ml-pipeline` entry command, a fit plan that still runs
-locally, the loopback page, local Docker and one AWS dry-run, compose, and
-targets. This version does not schedule a run, copy a data file, SSH to a
-homelab machine, filter printed lines, or rewrite an existing `main.py`.
+The README section "Ways to use it" is the map of this version. The main
+path is scaffold, check, run, and status. A fit plan, deploy, the loopback
+page, and compose are previews. The fit plan is advisory and the run stays
+on this machine. This version does not schedule a run, copy a data file,
+SSH to a homelab machine, filter printed lines, or rewrite an existing
+`main.py`.
 
 ## Metadata schema
 Single source of truth: `config/project.yaml` in each generated project.
@@ -157,10 +158,19 @@ decision, the run writes `records/status.txt` with the verdict, exit code,
 time, a hash of the stdout file, and the owner, project, cost center, and
 environment. A non-zero exit does not change those baseline fields. It
 records the time, the exit code, and that the baseline was kept. An
-unchanged run may refresh the time. `record: wrote`,
+unchanged run may refresh the time. `goldenpath status` prints the project
+name, that sidecar, and whether the hash matches. It does not start the
+entrypoint, write a file, or walk from the home directory. A missing
+sidecar is said and the command exits 0. A hash mismatch exits 1.
+`check` does not fail when no stdout record exists. When
+`records/stdout.txt` and the sidecar both exist, `check` exits 1 if the
+hash does not match, or if the sidecar's owner, project, cost center, or
+environment differs from `config/project.yaml`. `check` still does not
+run the command or rewrite files. `record: wrote`,
 `record: unchanged`, and `record: changed` go to stderr, as the empty line
 does, so a script that does not end with a newline does not glue the status
-to its last line. `check` does not read `records/stdout.txt`. When `entry`,
+to its last line. The hash compare above is the only time `check` reads
+`records/stdout.txt`. When `entry`,
 `entry_file`, or `stdout_record` is set, `check` reads `main.py` and exits 1
 if that file still logs `accuracy=1.0` or captures a command without writing
 the output back. It does not rewrite `main.py`. Without those fields, run is

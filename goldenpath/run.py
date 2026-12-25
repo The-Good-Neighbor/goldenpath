@@ -249,6 +249,84 @@ def _read_status(root):
     return found
 
 
+def _stdout_digest(root):
+    path = root / RECORD
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def record_problems(path):
+    """Compare the sidecar to the stdout file. Read only. Never runs.
+
+    A missing stdout record or a missing sidecar is not a failure.
+    Both files must exist before the hash or the four identity fields
+    are compared with config/project.yaml.
+    """
+    root, config = _locate(path)
+    if not (root / RECORD).is_file() or not (root / STATUS).is_file():
+        return []
+    if not config.is_file():
+        return []
+    try:
+        meta = yaml.safe_load(config.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    if not isinstance(meta, dict):
+        return []
+    found = _read_status(root)
+    problems = []
+    actual = _stdout_digest(root)
+    claimed = found.get("stdout_sha256", "")
+    if claimed != actual:
+        problems.append(f"{STATUS} stdout_sha256 / {actual} / {claimed}")
+    for key in ("owner", "project", "cost_center", "environment"):
+        expected = str(meta.get(key, ""))
+        got = found.get(key, "")
+        if got != expected:
+            problems.append(f"{STATUS} {key} / {expected} / {got}")
+    return problems
+
+
+def report_status(path):
+    """Print the project name, the sidecar, and whether the hash matches.
+
+    Does not start the entrypoint, write a file, or search from the home
+    directory. A missing sidecar is said and returns 0. A hash mismatch
+    returns 1. A missing project returns 2.
+    """
+    root, config = _locate(path)
+    if not config.is_file():
+        print(f"error: {config} not found", file=sys.stderr)
+        return 2
+    try:
+        meta = yaml.safe_load(config.read_text()) or {}
+    except yaml.YAMLError as exc:
+        print(f"error: {config} is not valid YAML: {exc}", file=sys.stderr)
+        return 2
+    if not isinstance(meta, dict) or not str(meta.get("name", "")).strip():
+        print("error: invalid metadata:", file=sys.stderr)
+        print("  - name is required", file=sys.stderr)
+        return 1
+    print(str(meta["name"]))
+    sidecar = root / STATUS
+    if not sidecar.is_file():
+        print(f"{STATUS}: missing")
+        return 0
+    text = sidecar.read_text()
+    print(STATUS)
+    sys.stdout.write(text if text.endswith("\n") else text + "\n")
+    actual = _stdout_digest(root)
+    claimed = _read_status(root).get("stdout_sha256", "")
+    if actual is not None and claimed == actual:
+        print("hash: matches")
+        return 0
+    print("hash: mismatch")
+    print(f"stdout_sha256: {claimed}")
+    print("found: missing" if actual is None else f"found: {actual}")
+    return 1
+
+
 def _write_status(root, meta, kept, exit_code, verdict=None):
     """Write records/status.txt after the stdout decision. Not the stdout file.
 
