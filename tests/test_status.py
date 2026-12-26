@@ -7,6 +7,8 @@ import yaml
 from goldenpath.cli import main
 from goldenpath.generate import generate
 
+ROOT = Path(__file__).resolve().parents[1]
+
 GOOD = {
     "name": "churn-model",
     "owner": "adam",
@@ -154,6 +156,41 @@ class TestStatus(unittest.TestCase):
             sidecar.unlink()
             stdout.parent.rmdir()
             self.assertEqual(main(["check", str(project)]), 0)
+
+    def test_check_rejects_each_identity_field_and_does_not_rewrite(self):
+        fields = (
+            ("project", "churn", "other"),
+            ("cost_center", "CC-1042", "CC-9"),
+            ("environment", "dev", "prod"),
+        )
+        with tempfile.TemporaryDirectory() as d:
+            project = self._project(d)
+            self._write_pair(project)
+            sidecar = project / "records" / "status.txt"
+            script = project / "src" / "churn_model" / "main.py"
+            before_script = script.read_bytes()
+            for key, expected, got in fields:
+                with self.subTest(key=key):
+                    sidecar.write_text(_sidecar(_digest(), **{key: got}))
+                    before_side = sidecar.read_bytes()
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        code = main(["check", str(project)])
+                    self.assertEqual(code, 1, err.getvalue())
+                    self.assertIn(f"{key} / {expected} / {got}", err.getvalue())
+                    self.assertEqual(sidecar.read_bytes(), before_side)
+                    self.assertEqual(script.read_bytes(), before_script)
+
+    def test_ways_to_use_it_names_the_main_path_and_keeps_the_previews(self):
+        readme = (ROOT / "README.md").read_text()
+        start = readme.index("## Ways to use it")
+        end = readme.index("## Quickstart")
+        ways = readme[start:end]
+        self.assertIn("scaffold, check, run, and status", ways)
+        self.assertIn("Machine fit, deploy,\nthe loopback page, and compose are previews", ways)
+        self.assertIn("A fit plan\nis advisory and the run stays on this machine.", ways)
+        for command in ("init", "check", "run", "status", "targets", "deploy", "ui", "compose"):
+            self.assertIn(command, ways)
 
     def test_a_recorded_run_matches(self):
         with tempfile.TemporaryDirectory() as d:
