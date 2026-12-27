@@ -26,7 +26,7 @@ goldenpath package itself must not depend on MLflow. Generated projects may.
 
 The README section of the same name is the map. This version can:
 
-- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `doctor`, `check`). An optional policy file can restrict the fields.
+- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `cost`, `doctor`, `check`). `cost` prints Prometheus labels and a Grafana panel. It writes nothing and does not query Prometheus. An optional policy file can restrict the fields.
 - Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
@@ -52,6 +52,7 @@ goldenpath run [project] [--record] [--target name]
                                           # local run. --target prints the plan first
 goldenpath validate <project>
 goldenpath tags <project> --format all    # aws | mlflow | docker | k8s
+goldenpath cost <project>                 # Prometheus labels and a Grafana panel
 goldenpath doctor <project>               # report drift; change nothing
 goldenpath doctor <project> --fix         # rewrite derived files only
 goldenpath check <project>                # validate, then doctor; no rewrite
@@ -90,6 +91,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `run` | the entrypoint exited 0. `--record` or `stdout_record: true` also saves stdout. A named target prints the fit plan and does not change a zero exit. `device_class: cpu` prints that this run is cpu and the GPU is not used. | the entrypoint's code. 1: metadata invalid, including a non-bool `stdout_record`, a bad `entry`, a bad `entry_cwd`, a bad `entry_file`, or `device_class: cpu` with `needs: [cuda]`. Also 1 when a recorded run exits 0 and writes no stdout. 2: yaml or `src/<package>/main.py` missing, the target name is not in the registry, or `config/entry.local` is missing or empty. A record write error returns the entrypoint code, or 2. The plan does not stop a local run. |
 | `validate` | metadata ok | 1: schema or policy failed. 2: `config/project.yaml` missing. |
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
+| `cost` | Prometheus labels and a Grafana panel. Writes nothing. | 1: metadata invalid. 2: file missing. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Also 1 when both `records/stdout.txt` and `records/status.txt` exist and the hash mismatches, or the sidecar's owner, project, cost center, or environment differs from `config/project.yaml`. A missing record does not fail. Never rewrites. Never runs the entry. |
 | `status` | project name, the sidecar, and `hash: matches`. A missing sidecar is said. | 1: the hash does not match the stdout file. 2: yaml missing or not YAML. Does not run the entry or write a file. |
@@ -168,6 +170,7 @@ is set.
 | mlflow | `goldenpath:owner=adam` |
 | docker | `LABEL goldenpath.owner="adam"` (colon becomes a dot) |
 | k8s | `goldenpath/owner: adam`. The name key is `goldenpath/name`, not `app.kubernetes.io/name`. Characters outside `[A-Za-z0-9_.-]` become `-`, and the value is cut at 63 characters. `adam@example.com` becomes `adam-example.com`. |
+| prometheus | `goldenpath_cost_center=CC-1042`. The colon and the hyphen become underscores. `cost` also prints a panel whose query is `sum by (goldenpath_cost_center) (SERIES)`. `SERIES` is the person's metric. `--format all` does not include this dialect. |
 
 Local deploy puts every tag from that map on **both** `docker build` and
 `docker run`. Image: `goldenpath-<project>:<environment>`. Container:

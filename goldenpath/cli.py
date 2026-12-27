@@ -3,7 +3,7 @@ from pathlib import Path
 import yaml
 from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
 from .generate import generate
-from .tags import format_tags
+from .tags import format_tags, grafana_panel
 from .templates import TemplateError, template_names
 from .doctor import doctor, entrypoint_problems
 from .compose import run_compose
@@ -104,6 +104,16 @@ def cmd_tags(a):
     for fmt in fmts:
         if len(fmts) > 1: print(f"# {fmt}")
         print(format_tags(meta, fmt))
+    return 0
+
+def cmd_cost(a):
+    try: meta = _load(a.path)
+    except FileNotFoundError as e: print(f"error: {e}", file=sys.stderr); return 2
+    errors = validate_metadata(meta, templates=_allowed_templates())
+    if errors:
+        print("error: fix metadata first: " + "; ".join(errors), file=sys.stderr); return 1
+    print(format_tags(meta, "prometheus"))
+    print(grafana_panel())
     return 0
 
 def _fit_target(path, target_name):
@@ -276,8 +286,11 @@ def main(argv=None):
     v.set_defaults(fn=cmd_validate)
     t = sub.add_parser("tags", help="print propagated tags")
     t.add_argument("path", nargs="?", default=".")
-    t.add_argument("--format", choices=["aws","mlflow","docker","k8s","all"], default="all")
+    t.add_argument("--format", choices=["aws","mlflow","docker","k8s","prometheus","all"], default="all")
     t.set_defaults(fn=cmd_tags)
+    cost = sub.add_parser("cost", help="print Prometheus labels and a Grafana panel")
+    cost.add_argument("path", nargs="?", default=".")
+    cost.set_defaults(fn=cmd_cost)
     d = sub.add_parser("doctor", help="check Dockerfile, CI env, and README against project.yaml")
     d.add_argument("path", nargs="?", default=".")
     d.add_argument("--fix", action="store_true",

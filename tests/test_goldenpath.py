@@ -6,7 +6,7 @@ import yaml
 from goldenpath.schema import validate_metadata
 from goldenpath.port import plan_port
 from goldenpath.generate import generate
-from goldenpath.tags import format_tags
+from goldenpath.tags import format_tags, grafana_panel
 from goldenpath.cli import main
 from goldenpath.templates import TemplateError, render_text, template_names, validate_manifest
 
@@ -60,6 +60,16 @@ class TestGenerateAndTags(unittest.TestCase):
         self.assertNotIn("app.kubernetes.io/name", k8s)
         mailed = format_tags({**GOOD, "owner": "adam@example.com"}, "k8s")
         self.assertIn("goldenpath/owner: adam-example.com", mailed)
+        prom = format_tags(GOOD, "prometheus")
+        self.assertIn("goldenpath_cost_center=CC-1042", prom)
+        self.assertIn("goldenpath_managed_by=goldenpath", prom)
+        self.assertNotIn("goldenpath_compute_target", prom)
+        self.assertIn("goldenpath_compute_target=rtx4070",
+                      format_tags({**GOOD, "compute_target": "rtx4070"}, "prometheus"))
+        panel = grafana_panel()
+        self.assertIn("sum by (goldenpath_cost_center) (SERIES)", panel)
+        self.assertNotIn("rate(", panel)
+        self.assertNotIn("goldenpath_cost{", panel)
 
 class TestCLI(unittest.TestCase):
     def test_end_to_end(self):
@@ -70,6 +80,42 @@ class TestCLI(unittest.TestCase):
             proj = str(Path(d)/"demo-agent")
             self.assertEqual(main(["validate",proj]), 0)
             self.assertEqual(main(["tags",proj,"--format","k8s"]), 0)
+    def test_cost_prints_labels_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "churn-model"
+            generate(GOOD, dest)
+            before = sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["cost", str(dest)])
+            after = sorted(p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
+            text = out.getvalue()
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertEqual(before, after)
+            self.assertIn("goldenpath_name=churn-model", text)
+            self.assertIn("goldenpath_project=churn", text)
+            self.assertIn("goldenpath_owner=adam", text)
+            self.assertIn("goldenpath_cost_center=CC-1042", text)
+            self.assertIn("goldenpath_environment=dev", text)
+            self.assertIn("goldenpath_template=ml-pipeline", text)
+            self.assertIn("goldenpath_managed_by=goldenpath", text)
+            self.assertIn("sum by (goldenpath_cost_center) (SERIES)", text)
+            self.assertNotIn("rate(", text)
+            self.assertNotIn("goldenpath_compute_target", text)
+            yaml_path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(yaml_path.read_text())
+            meta["environment"] = "production"
+            yaml_path.write_text(yaml.safe_dump(meta))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main(["cost", str(dest)])
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertIn("environment", err.getvalue())
+            missing = io.StringIO()
+            with contextlib.redirect_stderr(missing):
+                code = main(["cost", str(Path(d) / "absent")])
+            self.assertEqual(code, 2, missing.getvalue())
+            self.assertIn("not found", missing.getvalue())
     def test_init_omitted_fields_use_defaults(self):
         from goldenpath.defaults import default_owner
         with tempfile.TemporaryDirectory() as d:

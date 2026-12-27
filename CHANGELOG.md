@@ -4,6 +4,11 @@
 
 First public cut. Not published to PyPI.
 
+- `goldenpath cost` prints the project tags as Prometheus labels and a
+  Grafana panel the person pastes. `goldenpath:cost-center` becomes
+  `goldenpath_cost_center`. It writes nothing and does not query Prometheus.
+  `tags --format prometheus` prints the same labels. `--format all` stays
+  the four existing dialects.
 - `deploy_file` in `config/project.yaml` points at a Docker Compose file
   in the project. A dry-run prints that file and the `docker compose`
   command and does not run Docker. `--apply` runs

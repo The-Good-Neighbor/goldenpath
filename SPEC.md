@@ -77,6 +77,7 @@ One metadata record → many dialects, all derived, never hand-edited:
 | MLflow run tags | same keys on every run | set in generated `tracking.py`. Each run also logs params `git_commit`, `template`, and `template_version`. |
 | Docker/OCI labels | `goldenpath.<field>` | `LABEL goldenpath.owner="adam"` |
 | Kubernetes labels | `goldenpath/<field>`, values sanitized to ≤63 chars | `goldenpath/environment: dev` |
+| Prometheus labels | `goldenpath_<field>` | `goldenpath_cost_center=CC-1042` |
 | CI env vars | `GOLDENPATH_<FIELD>` | in generated workflow |
 
 Canonical keys: `name, project, owner, cost-center, environment, template,
@@ -99,7 +100,10 @@ goldenpath run [path] [--record] [--target <name>]
 goldenpath ui [--root .] [--port 8765]
                            # local page; calls the same commands; loopback only
 goldenpath validate [path]     # exit 0 valid, 1 invalid, 2 not found
-goldenpath tags [path] [--format aws|mlflow|docker|k8s|all]
+goldenpath tags [path] [--format aws|mlflow|docker|k8s|prometheus|all]
+                           # all stays the four dialects. prometheus is explicit.
+goldenpath cost [path]     # Prometheus labels and a Grafana panel. Writes nothing.
+                           # The panel groups SERIES by goldenpath_cost_center.
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 goldenpath check [path]        # validate, then doctor; non-zero if either fails
 goldenpath connect aws [--profile NAME] [--region REGION] [--access-role ARN]
