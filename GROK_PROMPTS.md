@@ -250,6 +250,7 @@ recommendation, no code changes.
 ## Parking lot (future tickets, not yet sequenced)
 - CloudZero is not a command. `goldenpath cost` prints Prometheus labels and a Grafana panel. It does not query Prometheus and it does not read a billing export.
 - `goldenpath catalog` prints a Backstage Component and can write `catalog-info.yaml`. It does not call Backstage.
+- `goldenpath report` prints one note per named path: identity fields and the policy rule when one fails. It does not scan for projects, write a file, or phone home. A hosted registry is still not a command.
 - Template update/drift for an already generated `main.py` is not a command. `doctor --fix` rewrites only Dockerfile labels, the CI env block, and the README header. `upgrade --check` reports Terraform pin bumps and edits nothing.
 - An eval harness template (a dataset path, a judge prompt, MLflow evals) is not built. The package must not depend on MLflow.
 - Multi-container deploy is the optional `deploy_file` key. It is shipped. `goldenpath compose` still only checks Terraform pins and can write a thin root. It does not apply. No scheduler, no remote host, and no `terraform apply`.

@@ -1,4 +1,5 @@
-import contextlib, io, json, sys, tempfile, unittest
+import contextlib, io, json, os, sys, tempfile, unittest
+from unittest.mock import patch
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -161,6 +162,101 @@ class TestCLI(unittest.TestCase):
                 code = main(["catalog", str(Path(d) / "absent")])
             self.assertEqual(code, 2, missing.getvalue())
             self.assertIn("not found", missing.getvalue())
+
+    def test_report_prints_each_path_and_writes_nothing(self):
+        policy = "name: example-org\nenvironments: [dev, staging, prod]\n"
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            plain = root / "plain"
+            limited = root / "limited"
+            generate(GOOD, plain)
+            generate({**GOOD, "environment": "test"}, limited)
+            (limited / "goldenpath-policy.yaml").write_text(policy)
+            versioned = plain / "config" / "project.yaml"
+            meta = yaml.safe_load(versioned.read_text())
+            meta["template_version"] = "0.1.0"
+            versioned.write_text(yaml.safe_dump(meta))
+            before = {
+                path: path.read_bytes()
+                for path in root.rglob("*")
+                if path.is_file()
+            }
+            out, err = io.StringIO(), io.StringIO()
+            with patch.dict(os.environ, {"GOLDENPATH_POLICY": ""}):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["report", str(plain), str(limited)])
+            after = {
+                path: path.read_bytes()
+                for path in root.rglob("*")
+                if path.is_file()
+            }
+            self.assertEqual(before, after)
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertEqual(err.getvalue(), "")
+            first = "\n".join([
+                "name: churn-model",
+                "project: churn",
+                "owner: adam",
+                "cost_center: CC-1042",
+                "environment: dev",
+                "template: ml-pipeline",
+                "template_version: 0.1.0",
+                "policy: none",
+            ])
+            second = "\n".join([
+                "name: churn-model",
+                "project: churn",
+                "owner: adam",
+                "cost_center: CC-1042",
+                "environment: test",
+                "template: ml-pipeline",
+                "environment 'test' violates rule environments (example-org): allowed dev, staging, prod",
+            ])
+            self.assertEqual(out.getvalue(), first + "\n\n" + second + "\n")
+            self.assertNotIn("template_hash", out.getvalue())
+            bare = yaml.safe_load(versioned.read_text())
+            del bare["template_version"]
+            versioned.write_text(yaml.safe_dump(bare))
+            out, err = io.StringIO(), io.StringIO()
+            with patch.dict(os.environ, {"GOLDENPATH_POLICY": ""}):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["report", str(plain)])
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertNotIn("template_version", out.getvalue())
+            self.assertIn("policy: none", out.getvalue())
+            broken = root / "broken"
+            generate(GOOD, broken)
+            bad = broken / "config" / "project.yaml"
+            bad_meta = yaml.safe_load(bad.read_text())
+            bad_meta["environment"] = "production"
+            bad.write_text(yaml.safe_dump(bad_meta))
+            out, err = io.StringIO(), io.StringIO()
+            with patch.dict(os.environ, {"GOLDENPATH_POLICY": ""}):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["report", str(plain), str(broken), str(root / "absent")])
+            self.assertEqual(code, 2, err.getvalue())
+            self.assertIn("name: churn-model", out.getvalue())
+            self.assertIn("policy: none", out.getvalue())
+            self.assertNotIn("production", out.getvalue())
+            self.assertIn("production", err.getvalue())
+            self.assertIn("not found", err.getvalue())
+            out, err = io.StringIO(), io.StringIO()
+            with patch.dict(os.environ, {"GOLDENPATH_POLICY": ""}):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["report", str(root)])
+            self.assertEqual(code, 2, err.getvalue())
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("not found", err.getvalue())
+            allowed = root / "allow.yaml"
+            allowed.write_text(policy)
+            out, err = io.StringIO(), io.StringIO()
+            with patch.dict(os.environ, {"GOLDENPATH_POLICY": ""}):
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = main(["report", str(plain), "--policy", str(allowed)])
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertIn("policy: ok", out.getvalue())
+            self.assertNotIn("policy: none", out.getvalue())
+
     def test_init_omitted_fields_use_defaults(self):
         from goldenpath.defaults import default_owner
         with tempfile.TemporaryDirectory() as d:

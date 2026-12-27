@@ -4,6 +4,10 @@
 
 First public cut. Not published to PyPI.
 
+- `goldenpath report` prints one note per path: the identity fields and
+  the policy result. `template_version` is printed only when the yaml
+  already has it. A missing path exits 2 and the other paths are still
+  printed. It writes nothing and does not phone home.
 - Docs name three jobs: the project, container deploy, and Terraform pins.
   `compose` and `upgrade --check` do not run Terraform. The thin root's
   module `source` is a pin, not a registry Terraform can fetch. The CLI is

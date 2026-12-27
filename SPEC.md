@@ -108,6 +108,12 @@ goldenpath catalog [path] [--write]
                            # print a Backstage Component. --write saves
                            # catalog-info.yaml and does not edit project.yaml.
                            # It does not call Backstage.
+goldenpath report [path ...] [--policy FILE]
+                           # one note per path: identity fields, template_version
+                           # only when the yaml already has it, then policy.
+                           # policy is none, ok, or the rule error. Writes nothing.
+                           # Does not search beyond the paths. Exit 1 keeps printing.
+                           # Exit 2 is a missing path. A hosted registry is not this.
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 goldenpath check [path]        # validate, then doctor; non-zero if either fails
 goldenpath connect aws [--profile NAME] [--region REGION] [--access-role ARN]

@@ -22,8 +22,8 @@ named by `deploy_file`, or one App Runner service. Terraform is only
 `compose` and `upgrade --check`. `compose` checks pins in `goldenpath.yaml`.
 `compose --write` writes `infra/main.tf` with a `goldenpath://modules/<name>`
 source and `local.tags`, then prints `applied: no`. That source is not a
-registry Terraform can fetch. No command runs `terraform apply`. `cost` and
-`catalog` only print.
+registry Terraform can fetch. No command runs `terraform apply`. `cost`,
+`catalog`, and `report` only print. `report` does not phone home.
 
 `config/project.yaml` is the source of truth. Dockerfile labels, the CI
 `GOLDENPATH_*` env block, and the README metadata block are derived. Read
@@ -36,7 +36,7 @@ goldenpath package itself must not depend on MLflow. Generated projects may.
 
 The README section of the same name is the map. This version can:
 
-- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `cost`, `catalog`, `doctor`, `check`). `cost` prints Prometheus labels and a Grafana panel. It writes nothing and does not query Prometheus. `catalog` prints a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml` or call Backstage. An optional policy file can restrict the fields.
+- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `cost`, `catalog`, `report`, `doctor`, `check`). `cost` prints Prometheus labels and a Grafana panel. It writes nothing and does not query Prometheus. `catalog` prints a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml` or call Backstage. `report` prints one note per path, including a policy rule that failed. It writes nothing and does not look past those paths. An optional policy file can restrict the fields.
 - Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
@@ -64,6 +64,7 @@ goldenpath validate <project>
 goldenpath tags <project> --format all    # aws | mlflow | docker | k8s
 goldenpath cost <project>                 # Prometheus labels and a Grafana panel
 goldenpath catalog <project>              # Backstage Component; --write saves it
+goldenpath report <project> [project ...] # identity and policy; writes nothing
 goldenpath doctor <project>               # report drift; change nothing
 goldenpath doctor <project> --fix         # rewrite derived files only
 goldenpath check <project>                # validate, then doctor; no rewrite
@@ -104,6 +105,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `cost` | Prometheus labels and a Grafana panel. Writes nothing. | 1: metadata invalid. 2: file missing. |
 | `catalog` | a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml`. | 1: metadata invalid. 2: file missing. |
+| `report` | one note per path. `policy: none` or `policy: ok`, or the rule error. `template_version` only when the yaml has that key. Writes nothing. | 1: metadata invalid or a policy rule failed. Other paths are still printed. 2: a path is missing or not YAML. Other paths are still printed. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Also 1 when both `records/stdout.txt` and `records/status.txt` exist and the hash mismatches, or the sidecar's owner, project, cost center, or environment differs from `config/project.yaml`. A missing record does not fail. Never rewrites. Never runs the entry. |
 | `status` | project name, the sidecar, and `hash: matches`. A missing sidecar is said. | 1: the hash does not match the stdout file. 2: yaml missing or not YAML. Does not run the entry or write a file. |
@@ -119,7 +121,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `doctor --target` | drift result, then the fit plan | 1: this target cannot start the job. 2: the name is not in the registry. Nothing is copied. |
 
 `--dry-run` is the default. Passing both `--dry-run` and `--apply` exits 2.
-`check` has no `--policy` flag. `init` and `validate` do. `check` still
+`check` has no `--policy` flag. `init`, `validate`, and `report` do. `check` still
 enforces a policy discovered from the environment or a policy file, because
 it runs `validate`.
 
@@ -199,7 +201,7 @@ deploy action does not take a cloud target.
 
 Optional. With no policy file, validation is the table above and nothing
 more. Discovery order: `--policy`, then `GOLDENPATH_POLICY`, then
-`./goldenpath-policy.yaml`, and for `validate` also
+`./goldenpath-policy.yaml`, and for `validate` and `report` also
 `<project>/goldenpath-policy.yaml`. Example: `examples/org-policy.yaml`.
 
 A failure names the rule: `required_fields`, `environments`, `templates`,

@@ -4,6 +4,7 @@ import yaml
 from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
 from .generate import generate
 from .catalog import catalog_document
+from .report import report_block
 from .tags import format_tags, grafana_panel
 from .templates import TemplateError, template_names
 from .doctor import doctor, entrypoint_problems
@@ -124,6 +125,49 @@ def _project_dir(path):
     if p.name == "project.yaml" and p.parent.name == "config":
         return p.parent.parent
     return p.parent
+
+def cmd_report(a):
+    """Print one note per path. Keep going after a bad path. Write nothing."""
+    paths = list(a.paths or ["."])
+    code = 0
+    blocks = []
+    explicit = getattr(a, "policy", None)
+    for raw in paths:
+        try:
+            meta = _load(raw)
+        except FileNotFoundError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            code = max(code, 2)
+            continue
+        except yaml.YAMLError as exc:
+            print(f"error: {raw} is not valid YAML: {exc}", file=sys.stderr)
+            code = max(code, 2)
+            continue
+        errors = validate_metadata(meta, templates=_allowed_templates())
+        if errors:
+            print(f"error: {raw}: fix metadata first: " + "; ".join(errors), file=sys.stderr)
+            code = max(code, 1)
+            continue
+        project_dir = _project_dir(raw)
+        try:
+            policy = discover_policy(explicit, project_dir=project_dir)
+        except PolicyError as exc:
+            blocks.append(report_block(meta, [f"policy: {exc}"]))
+            code = max(code, 1)
+            continue
+        if not policy:
+            policy_lines = ["policy: none"]
+        else:
+            violations = enforce_policy(meta, policy)
+            if violations:
+                policy_lines = violations
+                code = max(code, 1)
+            else:
+                policy_lines = ["policy: ok"]
+        blocks.append(report_block(meta, policy_lines))
+    if blocks:
+        print("\n\n".join(blocks))
+    return code
 
 def cmd_catalog(a):
     try: meta = _load(a.path)
@@ -312,6 +356,10 @@ def main(argv=None):
     cost = sub.add_parser("cost", help="print Prometheus labels and a Grafana panel")
     cost.add_argument("path", nargs="?", default=".")
     cost.set_defaults(fn=cmd_cost)
+    rep = sub.add_parser("report", help="print owner, project, and policy for each path")
+    rep.add_argument("paths", nargs="*", help="project directories or config/project.yaml files")
+    rep.add_argument("--policy", help="org policy YAML; default is discovery or none")
+    rep.set_defaults(fn=cmd_report)
     cat = sub.add_parser("catalog", help="print a Backstage Component")
     cat.add_argument("path", nargs="?", default=".")
     cat.add_argument("--write", action="store_true",

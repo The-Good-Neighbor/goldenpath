@@ -27,7 +27,9 @@ Three jobs, and they do not call each other:
 
 `cost` prints Prometheus labels and a Grafana panel. It does not query
 Prometheus. `catalog` prints a Backstage Component. It does not call
-Backstage. A paid control plane is a design note in `SPEC.md`, not a command.
+Backstage. `report` prints the owner, project, cost center, and policy
+result for each path you name. It writes nothing and does not phone home.
+A paid control plane is a design note in `SPEC.md`, not a command.
 
 ## Why
 Kedro/Cookiecutter give structure, ZenML/MLflow track runs, Backstage is a
@@ -48,7 +50,9 @@ record as AWS tags, MLflow tags, Docker labels, and Kubernetes labels.
 `cost` prints the same record as Prometheus labels and a Grafana panel.
 It writes nothing and does not query Prometheus. `catalog` prints a
 Backstage Component from the same record. It writes `catalog-info.yaml`
-only with `--write` and does not call Backstage.
+only with `--write` and does not call Backstage. `report` prints that
+record for each path you pass, and names the policy rule when one fails.
+It does not look for other projects, and it writes nothing.
 `doctor` compares the Dockerfile, the CI env block, and the README header
 with the yaml. `--fix` rewrites those derived files only. `check` runs
 `validate` and `doctor` and does not rewrite. An optional policy file can
@@ -180,6 +184,7 @@ goldenpath validate churn-model
 goldenpath tags churn-model --format all   # aws | mlflow | docker | k8s
 goldenpath cost churn-model                # Prometheus labels and a Grafana panel
 goldenpath catalog churn-model             # Backstage Component; add --write to save it
+goldenpath report churn-model              # identity and policy; one note per path
 goldenpath doctor churn-model              # Dockerfile, CI env, README vs project.yaml
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails
