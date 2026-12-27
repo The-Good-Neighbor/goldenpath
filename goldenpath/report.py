@@ -3,15 +3,22 @@
 _FIELDS = ("name", "project", "owner", "cost_center", "environment", "template")
 
 
+def _present(meta, key):
+    if key not in meta:
+        return None
+    value = meta[key]
+    return f"{key}: " + ("" if value is None else str(value))
+
 def report_block(meta, policy_lines):
-    """Identity lines, then template_version only when the yaml already has it.
+    """Identity lines, then template_version and template_stamp when present.
 
     policy_lines is `policy: none`, `policy: ok`, or the rule errors from
     enforce_policy. This does not hash template files.
     """
     lines = [f"{key}: {meta[key]}" for key in _FIELDS]
-    if "template_version" in meta:
-        value = meta["template_version"]
-        lines.append("template_version: " + ("" if value is None else str(value)))
+    for key in ("template_version", "template_stamp"):
+        line = _present(meta, key)
+        if line is not None:
+            lines.append(line)
     lines.extend(policy_lines)
     return "\n".join(lines)

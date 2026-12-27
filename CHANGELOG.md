@@ -4,6 +4,10 @@
 
 First public cut. Not published to PyPI.
 
+- `init` writes `template_stamp` into `config/project.yaml`. The value
+  is a sha256 of the template files that were copied, not of the project
+  after someone edits it. `report` prints the key only when it is already
+  there. Nothing is uploaded.
 - `goldenpath report` prints one note per path: the identity fields and
   the policy result. `template_version` is printed only when the yaml
   already has it. A missing path exits 2 and the other paths are still

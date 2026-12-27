@@ -24,6 +24,45 @@ class TestSchema(unittest.TestCase):
         self.assertEqual(len(errs), 2)
     def test_bad_slug(self):
         self.assertTrue(validate_metadata({**GOOD,"name":"Churn Model!"}))
+    def test_template_stamp_is_optional_sha256(self):
+        self.assertEqual(validate_metadata(GOOD), [])
+        self.assertEqual(validate_metadata({**GOOD, "template_stamp": "ab" * 32}), [])
+        self.assertTrue(any("template_stamp" in e for e in validate_metadata({**GOOD, "template_stamp": "nope"})))
+
+    def test_template_stamp_follows_the_template_not_the_project(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            first = root / "churn-model"
+            second = root / "other-model"
+            generate(GOOD, first)
+            generate({**GOOD, "name": "other-model", "project": "other", "owner": "ada"}, second)
+            one = yaml.safe_load((first / "config" / "project.yaml").read_text())
+            two = yaml.safe_load((second / "config" / "project.yaml").read_text())
+            self.assertEqual(one["template_stamp"], two["template_stamp"])
+            self.assertRegex(one["template_stamp"], r"^[0-9a-f]{64}$")
+            main_py = next((first / "src").rglob("main.py"))
+            main_py.write_text(main_py.read_text() + "\n# edited\n")
+            again = yaml.safe_load((first / "config" / "project.yaml").read_text())
+            self.assertEqual(again["template_stamp"], one["template_stamp"])
+            home = root / "home"
+            widget = home / ".config" / "goldenpath" / "templates" / "demo-widget"
+            widget.mkdir(parents=True)
+            (widget / "template.yaml").write_text(
+                "name: demo-widget\ndescription: x\nvariables:\n  name: {}\nfiles:\n"
+                "  - src: hello.txt\n    dest: hello.txt\n"
+                "  - dest: config/project.yaml\n    render: metadata\n"
+            )
+            (widget / "hello.txt").write_text("one\n")
+            stamped = {**GOOD, "template": "demo-widget"}
+            left = root / "left"
+            generate(stamped, left, home=home)
+            left_stamp = yaml.safe_load((left / "config" / "project.yaml").read_text())["template_stamp"]
+            (widget / "hello.txt").write_text("two\n")
+            right = root / "right"
+            generate(stamped, right, home=home)
+            right_stamp = yaml.safe_load((right / "config" / "project.yaml").read_text())["template_stamp"]
+            self.assertNotEqual(left_stamp, right_stamp)
+            self.assertNotEqual(left_stamp, one["template_stamp"])
 
 class TestGenerateAndTags(unittest.TestCase):
     def test_init_files_and_metadata(self):
@@ -176,6 +215,11 @@ class TestCLI(unittest.TestCase):
             meta = yaml.safe_load(versioned.read_text())
             meta["template_version"] = "0.1.0"
             versioned.write_text(yaml.safe_dump(meta))
+            stamp = meta["template_stamp"]
+            limited_stamp = yaml.safe_load(
+                (limited / "config" / "project.yaml").read_text()
+            )["template_stamp"]
+            self.assertEqual(stamp, limited_stamp)
             before = {
                 path: path.read_bytes()
                 for path in root.rglob("*")
@@ -201,6 +245,7 @@ class TestCLI(unittest.TestCase):
                 "environment: dev",
                 "template: ml-pipeline",
                 "template_version: 0.1.0",
+                "template_stamp: " + stamp,
                 "policy: none",
             ])
             second = "\n".join([
@@ -210,6 +255,7 @@ class TestCLI(unittest.TestCase):
                 "cost_center: CC-1042",
                 "environment: test",
                 "template: ml-pipeline",
+                "template_stamp: " + stamp,
                 "environment 'test' violates rule environments (example-org): allowed dev, staging, prod",
             ])
             self.assertEqual(out.getvalue(), first + "\n\n" + second + "\n")

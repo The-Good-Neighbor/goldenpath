@@ -110,7 +110,7 @@ goldenpath catalog [path] [--write]
                            # It does not call Backstage.
 goldenpath report [path ...] [--policy FILE]
                            # one note per path: identity fields, template_version
-                           # only when the yaml already has it, then policy.
+                           # and template_stamp only when the yaml already has them, then policy.
                            # policy is none, ok, or the rule error. Writes nothing.
                            # Does not search beyond the paths. Exit 1 keeps printing.
                            # Exit 2 is a missing path. A hosted registry is not this.

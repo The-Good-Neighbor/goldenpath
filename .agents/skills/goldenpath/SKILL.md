@@ -36,7 +36,7 @@ goldenpath package itself must not depend on MLflow. Generated projects may.
 
 The README section of the same name is the map. This version can:
 
-- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `cost`, `catalog`, `report`, `doctor`, `check`). `cost` prints Prometheus labels and a Grafana panel. It writes nothing and does not query Prometheus. `catalog` prints a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml` or call Backstage. `report` prints one note per path, including a policy rule that failed. It writes nothing and does not look past those paths. An optional policy file can restrict the fields.
+- Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `cost`, `catalog`, `report`, `doctor`, `check`). `cost` prints Prometheus labels and a Grafana panel. It writes nothing and does not query Prometheus. `catalog` prints a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml` or call Backstage. `report` prints one note per path, including a policy rule that failed, and `template_stamp` when `init` wrote one. It writes nothing and does not look past those paths. An optional policy file can restrict the fields.
 - Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
@@ -105,7 +105,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `tags` | tags printed | 1: metadata invalid. 2: file missing. |
 | `cost` | Prometheus labels and a Grafana panel. Writes nothing. | 1: metadata invalid. 2: file missing. |
 | `catalog` | a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml`. | 1: metadata invalid. 2: file missing. |
-| `report` | one note per path. `policy: none` or `policy: ok`, or the rule error. `template_version` only when the yaml has that key. Writes nothing. | 1: metadata invalid or a policy rule failed. Other paths are still printed. 2: a path is missing or not YAML. Other paths are still printed. |
+| `report` | one note per path. `policy: none` or `policy: ok`, or the rule error. `template_version` and `template_stamp` only when the yaml has those keys. Writes nothing. | 1: metadata invalid or a policy rule failed. Other paths are still printed. 2: a path is missing or not YAML. Other paths are still printed. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Also 1 when both `records/stdout.txt` and `records/status.txt` exist and the hash mismatches, or the sidecar's owner, project, cost center, or environment differs from `config/project.yaml`. A missing record does not fail. Never rewrites. Never runs the entry. |
 | `status` | project name, the sidecar, and `hash: matches`. A missing sidecar is said. | 1: the hash does not match the stdout file. 2: yaml missing or not YAML. Does not run the entry or write a file. |
@@ -131,8 +131,14 @@ After a change, run `goldenpath check <project>`. In this repo, run
 ## Metadata
 
 Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
-`template`. `description` is optional. `init` writes only those keys. Add any
-other key by editing `config/project.yaml` afterward. `validate` leaves
+`template`. `description` is optional. `init` writes those keys plus
+`template_stamp`, a sha256 of the template source files it copied.
+`config/project.yaml` is not part of that hash. The owner and the project
+name do not change it. A later edit of the generated project does not
+change the stored value. When the key is present it must be 64 lowercase
+hex characters. An older file without the key is still valid. `report`
+prints it only when the key is already there. Nothing uploads it.
+Add any other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
 `entry`, `entry_cwd`, `entry_file`, and `deploy_file` are optional and are checked when present. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`

@@ -1,4 +1,5 @@
 """Discover template directories and render them with {{variable}} placeholders."""
+import hashlib
 import re
 from pathlib import Path
 import yaml
@@ -142,6 +143,39 @@ def render_context(meta, variables):
     ctx["description"] = meta.get("description") or ctx.get("description") or ""
     ctx["pkg"] = str(meta.get("name") or ctx.get("name") or "").replace("-", "_")
     return ctx
+
+def template_stamp(directory, spec):
+    """sha256 of the template files a project is stamped from.
+
+    The hash is the template source, not the rendered project, so the
+    owner and the project name do not change it. config/project.yaml is
+    not included. A later edit of the project does not change a stamp
+    that was already written.
+    """
+    directory = Path(directory).resolve()
+    digest = hashlib.sha256()
+    entries = []
+    for entry in spec.get("files") or []:
+        dest = entry.get("dest")
+        src = entry.get("src")
+        if entry.get("render") == "metadata":
+            continue
+        if not isinstance(dest, str) or not isinstance(src, str):
+            continue
+        if dest == "config/project.yaml":
+            continue
+        source = (directory / src).resolve()
+        try:
+            source.relative_to(directory)
+        except ValueError:
+            raise TemplateError([f"src {src!r} escapes the template"])
+        entries.append((dest, source))
+    for dest, source in sorted(entries):
+        digest.update(dest.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(source.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 def load_template(name, home=None):
     found = discover(home)

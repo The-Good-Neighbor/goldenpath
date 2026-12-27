@@ -8,6 +8,7 @@ REQUIRED = ("name", "owner", "project", "cost_center", "environment", "template"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 LOCAL_ENTRY = "config/entry.local"
 COST_CENTER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
+STAMP = re.compile(r"^[0-9a-f]{64}$")
 OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{1,127}$")
 
 def deploy_file_error(value):
@@ -72,6 +73,10 @@ def _check_compute(meta, errors):
         errors.append("weights_gb must be a number")
     if "stdout_record" in meta and type(meta.get("stdout_record")) is not bool:
         errors.append("stdout_record must be true or false")
+    if "template_stamp" in meta:
+        value = meta.get("template_stamp")
+        if not isinstance(value, str) or STAMP.match(value) is None:
+            errors.append("template_stamp must be a sha256 hex digest")
     if "deploy_file" in meta:
         found = deploy_file_error(meta.get("deploy_file"))
         if found:
