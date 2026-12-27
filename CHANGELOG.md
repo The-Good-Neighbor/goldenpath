@@ -4,6 +4,10 @@
 
 First public cut. Not published to PyPI.
 
+- Docs name three jobs: the project, container deploy, and Terraform pins.
+  `compose` and `upgrade --check` do not run Terraform. The thin root's
+  module `source` is a pin, not a registry Terraform can fetch. The CLI is
+  not a hosted platform.
 - `goldenpath catalog` prints a Backstage Component from
   `config/project.yaml`. The label keys use the Prometheus form and the
   values stay as they are in the yaml. `--write` saves `catalog-info.yaml`

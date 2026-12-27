@@ -233,8 +233,9 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
 
 ## Roadmap
 1. **MVP (done, v0.1):** local CLI, 3 templates, schema, tags, tests.
-2. **Harden:** external template format (done), `goldenpath deploy` stubs per cloud,
-   pre-commit/CI validation action, docs site.
+2. **Harden:** external template format (done), local Docker and one AWS
+   App Runner target (done). Terraform is `compose` / `compose --write` /
+   `upgrade --check` only. It does not apply. A docs site is not built.
 3. **Publish:** rename if needed, GitHub repo, PyPI, launch post; target
    5–10 teams using it.
 4. **Team adoption:** org template packs, policy packs, integrations
@@ -342,6 +343,10 @@ is a dry-run unless `--apply`. The plan tags one App Runner service and
 prints a URL and a monthly estimate. GCP and Azure are not connected.
 
 ## Addendum 3 (2026-12-19): modular composition — recipes, modules, environment profiles
+
+The shipped behavior is the paragraph at the end of this section. The
+bullets under it are the shape. They are not extra commands. In particular,
+`upgrade` does not bump a pin, and no command runs Terraform.
 
 Generic pattern (clean-room): a production deploy is composed, not monolithic.
 

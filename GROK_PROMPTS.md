@@ -248,12 +248,11 @@ recommendation, no code changes.
 ---
 
 ## Parking lot (future tickets, not yet sequenced)
-- Backstage catalog export (`catalog-info.yaml` generation)
-- CloudZero dimension sync from the registry
-- Template update/drift upgrades for already-generated projects (`goldenpath upgrade`)
-- Agent eval harness template (golden datasets, judge prompts, MLflow evals)
-- `goldenpath cost` — local estimate/report grouped by cost_center from cloud billing exports
-- Multi-container deploy is the optional `deploy_file` key in `config/project.yaml`: a relative path to a Docker Compose file in the project. A dry-run prints `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command. `goldenpath compose` still only checks Terraform pins. No scheduler, no remote host, and no change to the stdout record.
+- CloudZero is not a command. `goldenpath cost` prints Prometheus labels and a Grafana panel. It does not query Prometheus and it does not read a billing export.
+- `goldenpath catalog` prints a Backstage Component and can write `catalog-info.yaml`. It does not call Backstage.
+- Template update/drift for an already generated `main.py` is not a command. `doctor --fix` rewrites only Dockerfile labels, the CI env block, and the README header. `upgrade --check` reports Terraform pin bumps and edits nothing.
+- An eval harness template (a dataset path, a judge prompt, MLflow evals) is not built. The package must not depend on MLflow.
+- Multi-container deploy is the optional `deploy_file` key. It is shipped. `goldenpath compose` still only checks Terraform pins and can write a thin root. It does not apply. No scheduler, no remote host, and no `terraform apply`.
 
 ## Addendum ticket (insert after Ticket 1): homelab target registry
 

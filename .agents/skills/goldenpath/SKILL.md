@@ -11,9 +11,19 @@ description: >
 
 # Goldenpath
 
-Help the user run or fix goldenpath. AWS is the one cloud deploy
-(`connect aws`, then `deploy --target aws`, dry-run unless `--apply`).
-Do not invent GCP, Azure, a PyPI package, or a hosted control plane.
+Help the user run or fix goldenpath. It is a command-line launcher, not a
+hosted platform. AWS is the one cloud deploy (`connect aws`, then
+`deploy --target aws`, dry-run unless `--apply`). Do not invent GCP, Azure,
+a PyPI package, a hosted control plane, or a `terraform apply`.
+
+Three jobs, and they do not call each other. The project is `init`, `check`,
+`run`, and `status`. Containers are `deploy`: one image, or the Compose file
+named by `deploy_file`, or one App Runner service. Terraform is only
+`compose` and `upgrade --check`. `compose` checks pins in `goldenpath.yaml`.
+`compose --write` writes `infra/main.tf` with a `goldenpath://modules/<name>`
+source and `local.tags`, then prints `applied: no`. That source is not a
+registry Terraform can fetch. No command runs `terraform apply`. `cost` and
+`catalog` only print.
 
 `config/project.yaml` is the source of truth. Dockerfile labels, the CI
 `GOLDENPATH_*` env block, and the README metadata block are derived. Read
@@ -32,7 +42,7 @@ The README section of the same name is the map. This version can:
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
 - Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. Optional `deploy_file` is a relative path to a Docker Compose file. That dry-run prints the compose command and does not run it. `--apply` runs `docker compose -f <file> up -d` in the project. `connect aws` stores a profile name, not a key.
-- Check module pins (`compose`) and report bumps (`upgrade --check`). `--write` emits a thin root and does not apply.
+- Check Terraform module pins (`compose`) and report bumps (`upgrade --check`). `--write` writes `infra/main.tf` and prints `applied: no`. It does not run Terraform.
 
 It does not create a virtualenv, install the project's dependencies, rewrite an existing `main.py`, SSH to a homelab machine, sync a data file, schedule a run, or filter printed lines. GCP, Azure, PyPI, and a hosted control plane are not in this version.
 

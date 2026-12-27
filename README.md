@@ -4,12 +4,30 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](pyproject.toml)
 
-v0.1. Launch ML, agent, and data-pipeline projects on a golden path: one command
-scaffolds a production-shaped project with **required** ownership/cost
-metadata (owner, project, cost center, environment), and that metadata is
-propagated as tags into cloud resources, MLflow runs, Docker labels,
-Kubernetes labels, and CI — so cost dashboards and ownership questions just
-work from day one.
+v0.1. A command-line launcher for ML, agent, and data-pipeline projects.
+One command scaffolds a project with required ownership metadata (owner,
+project, cost center, environment). That record is the source for tags,
+a Prometheus label print, a Backstage file, Docker labels, and a thin
+Terraform root. It is not a hosted platform, and it does not apply Terraform.
+
+## What it is
+
+Three jobs, and they do not call each other:
+
+1. **The project.** `init`, `check`, `run`, and `status`. Metadata lives in
+   `config/project.yaml`. A run stays on this machine.
+2. **Containers.** `deploy` builds one image, or starts the Docker Compose
+   file named by `deploy_file`. `deploy --target aws` is one App Runner
+   service. Nothing is created unless `--apply` is passed.
+3. **Terraform pins.** `compose` checks `goldenpath.yaml`. `compose --write`
+   writes `infra/main.tf` that references pinned modules and prints
+   `applied: no`. `upgrade --check` reports a newer pin and edits nothing.
+   No command runs `terraform apply`, and the module `source` is a pin
+   (`goldenpath://modules/<name>`), not a registry Terraform can fetch.
+
+`cost` prints Prometheus labels and a Grafana panel. It does not query
+Prometheus. `catalog` prints a Backstage Component. It does not call
+Backstage. A paid control plane is a design note in `SPEC.md`, not a command.
 
 ## Why
 Kedro/Cookiecutter give structure, ZenML/MLflow track runs, Backstage is a
@@ -108,11 +126,14 @@ profile name or the word `env`. It does not copy a key. `deploy --target aws`
 plans one App Runner service, a URL, and a monthly estimate. `--apply`
 creates it. GCP and Azure are not targets.
 
-**Pin modules without applying them.** `compose` checks a `goldenpath.yaml`.
-It writes nothing. `compose --write` writes a thin Terraform root and, when
-the CI module is included, a workflow. It does not copy module bodies and
-it does not apply. `upgrade --check` reports a newer pin and changes
-nothing. The first `init` does not need `goldenpath.yaml`.
+**Pin Terraform modules without applying them.** `compose` checks a
+`goldenpath.yaml`. It writes nothing. `compose --write` writes
+`infra/main.tf` and, when the CI module is included, a workflow. The root
+references each module by version and passes `local.tags`. It does not
+contain module bodies, provider blocks, or resource blocks. It prints
+`applied: no`. `upgrade --check` reports a newer pin and changes nothing.
+Nothing in this CLI runs Terraform. The first `init` does not need
+`goldenpath.yaml`.
 
 ## Quickstart
 ```bash
@@ -303,9 +324,9 @@ in this repo. A directory dropped in `templates/` or
 without changing the CLI.
 
 ## Open core
-Free and Apache-2.0: CLI, templates, schema, validators, tag propagation.
-Planned paid hosted control plane: org registry, policy enforcement, SSO,
-audit, template drift detection, cost-dashboard integrations. See `SPEC.md`.
+Free and Apache-2.0: the CLI, templates, schema, validators, and tag
+propagation. There is no hosted control plane in this version. A paid
+registry, SSO, and audit log are a design note in `SPEC.md`, not commands.
 
 ## Agent skill
 
