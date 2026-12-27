@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 from .aws import AwsCli, CloudError, format_monthly_cost, local_image, service_name
 from .connect import ConnectError, load_aws
-from .schema import TEMPLATES, validate_metadata
+from .schema import TEMPLATES, deploy_file_error, validate_metadata
 from .tags import tag_map
 from .templates import TemplateError, template_names
 
@@ -135,12 +135,45 @@ def run_deploy(path, target=TARGET, apply=False, runner=None, cloud=None):
         print(f"error: target {target!r} is not available; this version deploys local-docker and aws",
               file=sys.stderr)
         return 2
+    if "deploy_file" in meta:
+        return _deploy_compose(root, meta, apply, runner)
     if not (root / "Dockerfile").is_file():
         print(f"error: {root / 'Dockerfile'} not found", file=sys.stderr)
         return 2
     if target == "aws":
         return _deploy_aws(root, meta, apply, runner, cloud)
     return _deploy_local(root, meta, apply, runner)
+
+
+def _deploy_compose(root, meta, apply, runner):
+    """Print a Docker Compose plan. --apply starts it detached."""
+    raw = meta.get("deploy_file")
+    error = deploy_file_error(raw)
+    if error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    candidate = (root / raw).resolve()
+    try:
+        candidate.relative_to(root.resolve())
+    except ValueError:
+        print("error: deploy_file must be a relative path inside the project", file=sys.stderr)
+        return 2
+    if not candidate.is_file():
+        print(f"error: {raw} not found", file=sys.stderr)
+        return 2
+    argv = ["docker", "compose", "-f", raw, "up", "-d"]
+    print(f"compose file: {raw}")
+    print("command: " + shlex.join(argv))
+    if not apply:
+        print("dry-run: no resources will be created")
+        return 0
+    run = runner or (lambda cmd: subprocess.run(cmd, cwd=root).returncode)
+    code = run(argv)
+    if code != 0:
+        print(f"error: command failed ({code}): {shlex.join(argv)}", file=sys.stderr)
+        return code or 1
+    print(f"applied: {TARGET}")
+    return 0
 
 
 def _deploy_local(root, meta, apply, runner):

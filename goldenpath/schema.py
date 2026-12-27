@@ -1,5 +1,6 @@
 """Metadata schema and validation. Clean-room, generic concepts only."""
 import re
+from pathlib import Path
 
 ENVIRONMENTS = ("sandbox", "dev", "test", "staging", "prod")
 TEMPLATES = ("ml-pipeline", "agent", "data-pipeline")
@@ -8,6 +9,15 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 LOCAL_ENTRY = "config/entry.local"
 COST_CENTER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
 OWNER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{1,127}$")
+
+def deploy_file_error(value):
+    """Return an error, or None when deploy_file is a relative in-project path."""
+    if not isinstance(value, str) or not value.strip():
+        return "deploy_file must be a relative path inside the project"
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        return "deploy_file must be a relative path inside the project"
+    return None
 
 def validate_metadata(meta, templates=None):
     """Return list of error strings; empty means valid.
@@ -62,6 +72,10 @@ def _check_compute(meta, errors):
         errors.append("weights_gb must be a number")
     if "stdout_record" in meta and type(meta.get("stdout_record")) is not bool:
         errors.append("stdout_record must be true or false")
+    if "deploy_file" in meta:
+        found = deploy_file_error(meta.get("deploy_file"))
+        if found:
+            errors.append(found)
     if "entry" in meta:
         value = meta.get("entry")
         if not isinstance(value, str) or not value.strip():

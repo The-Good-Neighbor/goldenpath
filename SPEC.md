@@ -107,6 +107,9 @@ goldenpath connect aws [--profile NAME] [--region REGION] [--access-role ARN]
                            # and checks identity with a read-only call
 goldenpath deploy [path] [--target local-docker|aws] [--apply]
                            # dry-run unless --apply. local-docker builds and runs.
+                           # deploy_file points at a Docker Compose file.
+                           # That dry-run prints the compose command and does not run it.
+                           # --apply runs docker compose -f <file> up -d.
                            # aws plans one App Runner service, a URL, and a monthly estimate.
 goldenpath targets [--file path]       # list the registry; default is examples/targets.yaml
 goldenpath targets discover [--file path]

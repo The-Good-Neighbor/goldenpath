@@ -94,7 +94,12 @@ and shows a deploy plan. Deploy from the page is a local-docker dry-run.
 The page does not pass `--target`.
 
 **Deploy, as a dry-run until you say apply.** The default target is local
-Docker. `--apply` builds and starts the container. `connect aws` saves a
+Docker. `--apply` builds and starts the container. Set `deploy_file` in
+`config/project.yaml` to a relative path of a Docker Compose file in the
+project. A dry-run then prints that file and the `docker compose` command
+and does not run it. `--apply` runs `docker compose -f <file> up -d` in the
+project. Without the key,
+deploy stays one image and one container. `connect aws` saves a
 profile name or the word `env`. It does not copy a key. `deploy --target aws`
 plans one App Runner service, a URL, and a monthly estimate. `--apply`
 creates it. GCP and Azure are not targets.

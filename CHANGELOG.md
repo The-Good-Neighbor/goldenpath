@@ -4,6 +4,12 @@
 
 First public cut. Not published to PyPI.
 
+- `deploy_file` in `config/project.yaml` points at a Docker Compose file
+  in the project. A dry-run prints that file and the `docker compose`
+  command and does not run Docker. `--apply` runs
+  `docker compose -f <file> up -d` in the project. Without the key, deploy
+  stays one image and one container. `compose`
+  still only checks Terraform pins.
 - `goldenpath status` prints the project name, `records/status.txt`, and
   whether the hash matches. It does not run the entrypoint or write a file.
   A missing sidecar exits 0. When both record files exist, `check` exits 1

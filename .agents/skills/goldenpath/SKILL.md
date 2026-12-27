@@ -31,7 +31,7 @@ The README section of the same name is the map. This version can:
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
-- Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. `connect aws` stores a profile name, not a key.
+- Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. Optional `deploy_file` is a relative path to a Docker Compose file. That dry-run prints the compose command and does not run it. `--apply` runs `docker compose -f <file> up -d` in the project. `connect aws` stores a profile name, not a key.
 - Check module pins (`compose`) and report bumps (`upgrade --check`). `--write` emits a thin root and does not apply.
 
 It does not create a virtualenv, install the project's dependencies, rewrite an existing `main.py`, SSH to a homelab machine, sync a data file, schedule a run, or filter printed lines. GCP, Azure, PyPI, and a hosted control plane are not in this version.
@@ -58,6 +58,7 @@ goldenpath check <project>                # validate, then doctor; no rewrite
 goldenpath status <project>               # sidecar and hash; does not run
 goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
+                                          # deploy_file: compose up -d
 goldenpath connect aws                    # save a profile or env reference
 goldenpath deploy <project> --target aws  # App Runner dry-run; --apply creates it
 goldenpath compose [goldenpath.yaml]      # check pins; writes nothing
@@ -96,7 +97,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
 | `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
 | `connect aws` | reference saved, one `Next:` line | 2: identity failed, the aws CLI is missing, or the home file is invalid. Nothing is written. |
-| `deploy` | dry-run plan, or the target was created | 2: bad metadata, unknown target, no Dockerfile, or aws is not connected. Docker's own code, or the aws CLI's, if `--apply` fails. |
+| `deploy` | dry-run plan, or the target was created. With `deploy_file`, the dry-run names that file and the `docker compose` command and does not run Docker. `--apply` runs `docker compose -f <file> up -d`. | 2: bad metadata, unknown target, no Dockerfile, or a bad or missing `deploy_file`. Docker's own code, or the aws CLI's, if `--apply` fails. Also 2 when aws is not connected and `deploy_file` is absent. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
 | `targets discover` | this machine merged into `targets.yaml` | 2: the destination is not a valid registry. The file is left as it was. |
 | `targets onboard` | table printed. `--yes` merges rows, including unverified ones. | 2: `--yes` and the destination is not a valid registry. The file is left as it was. |
@@ -118,7 +119,7 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
-`entry`, `entry_cwd`, and `entry_file` are optional and are checked when present. A `cpu`
+`entry`, `entry_cwd`, `entry_file`, and `deploy_file` are optional and are checked when present. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
 job cannot also need `cuda`. On `run`, `device_class: cpu` prints
 `device_class: cpu`, `gpu_used: false`, and `This cpu job runs on this
 machine.`, including when no target is named. A CPU job is not described as
@@ -171,7 +172,9 @@ is set.
 Local deploy puts every tag from that map on **both** `docker build` and
 `docker run`. Image: `goldenpath-<project>:<environment>`. Container:
 `goldenpath-<project>-<environment>`. An `agent` template is a detached
-service. `ml-pipeline` and `data-pipeline` are `--rm` jobs.
+service. `ml-pipeline` and `data-pipeline` are `--rm` jobs. When
+`deploy_file` is set, `--apply` does not add these labels. The compose file
+owns the services.
 
 `deploy --target aws` puts those same tags on the image build and on one
 App Runner service. The default `deploy` is still local Docker. The page's
@@ -325,10 +328,14 @@ Match the stderr line, then do that one thing.
   for `GOLDENPATH_POLICY` and for `goldenpath-policy.yaml` in the working
   directory and in the project. Fix metadata or drift, then re-run `check`.
 - **`deploy` printed a plan and `dry-run: no resources will be created`.**
-  That is success. Nothing was built. For local Docker, re-run with
-  `--apply` to build and start the container. For AWS, the plan also shows
+  That is success. Nothing was built. If the plan names a compose file,
+  re-run with `--apply` to start that file detached. Otherwise, for local Docker,
+  re-run with `--apply` to build and start the container. For AWS, the plan also shows
   a URL and `estimated monthly cost`. Re-run with `--target aws --apply`
-  only after `connect aws`. `gcp` and `azure` are not targets.
+  only after `connect aws`. `gcp` and `azure` are not targets. A compose
+  file is started on this machine even when `--target aws` is passed.
+  `compose` still checks pins. Stop the stack with
+  `docker compose -f <file> down` from the project.
 - **`error: aws is not connected`.** Run `goldenpath connect aws`. Use an
   AWS CLI profile (`--profile NAME` after `aws sso login`) or export
   `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the shell. The key is
