@@ -1,0 +1,9 @@
+# Same rules as policy.yaml. The only difference is environments.
+# Point goldenpath at this file with --policy, or copy it to
+# ./goldenpath-policy.yaml. With no policy, nothing here applies.
+name: example-org
+required_fields: [team]
+environments: [prod]
+templates: [ml-pipeline, agent, data-pipeline]
+cost_center_allow: "^CC-[0-9]{4}$"
+project_allow: "^[a-z][a-z0-9-]{1,40}$"

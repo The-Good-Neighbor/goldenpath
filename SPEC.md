@@ -242,11 +242,14 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
 1. **MVP (done, v0.1):** local CLI, 3 templates, schema, tags, tests.
 2. **Harden:** external template format (done), local Docker and one AWS
    App Runner target (done). Terraform is `compose` / `compose --write` /
-   `upgrade --check` only. It does not apply. A docs site is not built.
+   `upgrade --check` only. It does not apply. The page set is markdown
+   under `docs/`. It is not a published website.
 3. **Publish:** rename if needed, GitHub repo, PyPI, launch post; target
-   5–10 teams using it.
-4. **Team adoption:** org template packs, policy packs, integrations
-   (MLflow server, Backstage catalog export, CloudZero dimensions).
+   5–10 teams using it. The GitHub repo exists. PyPI is not the default.
+4. **Team adoption:** `examples/packs/example-org` is a policy pack and a
+   list of template names. It is not a copy of the templates. `catalog`
+   already prints a Component. An MLflow server and CloudZero are not
+   commands.
 5. **Control plane:** hosted registry/policy/audit — the paid tier.
 
 ## Open questions for the owner

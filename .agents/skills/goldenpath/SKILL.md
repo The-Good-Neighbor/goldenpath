@@ -24,6 +24,9 @@ named by `deploy_file`, or one App Runner service. Terraform is only
 source and `local.tags`, then prints `applied: no`. That source is not a
 registry Terraform can fetch. No command runs `terraform apply`. `cost`,
 `catalog`, and `report` only print. `report` does not phone home.
+The page set is markdown under `docs/`. It is not a published website.
+`examples/packs/example-org` is a policy pack: `policy.yaml`, `prod-only.yaml`,
+and a list of template names. It contains no `template.yaml`.
 
 `config/project.yaml` is the source of truth. Dockerfile labels, the CI
 `GOLDENPATH_*` env block, and the README metadata block are derived. Read

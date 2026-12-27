@@ -1,0 +1,9 @@
+# Project
+
+`init` writes `config/project.yaml`. The required fields are name, owner, project, cost center, environment, and template. `init` also writes `template_stamp`, a sha256 of the template files it copied. That hash is not a hash of files someone edits later, and it is not uploaded.
+
+`check` runs `validate` and `doctor`. It does not rewrite files. `doctor --fix` rewrites the Dockerfile labels, the CI env block, and the README header. It does not rewrite `main.py`.
+
+`run` starts the project entry on this machine. `status` reads the local run record. Neither command looks for other projects.
+
+An optional policy file can restrict fields. With no policy file, those extra rules do not apply. `examples/packs/example-org/` holds two policy files an org can copy. `prod-only.yaml` allows the environment `prod` only.

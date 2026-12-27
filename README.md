@@ -32,6 +32,9 @@ center, and policy result. It writes nothing and does not phone home.
 `init` records `template_stamp`, a hash of the template files it copied.
 That hash is not a hash of files edited later, and it is not uploaded.
 A paid control plane is a design note in `SPEC.md`, not a command.
+The same facts, one page each, are in [docs/index.md](docs/index.md).
+`examples/packs/example-org/` is a policy an org can copy. It is not a
+template directory.
 
 ## Why
 Kedro/Cookiecutter give structure, ZenML/MLflow track runs, Backstage is a

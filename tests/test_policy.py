@@ -8,7 +8,9 @@ from goldenpath.schema import validate_metadata
 
 GOOD = {"name":"churn-model","owner":"adam","project":"churn",
         "cost_center":"CC-1042","environment":"dev","template":"ml-pipeline"}
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "org-policy.yaml"
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = ROOT / "examples" / "org-policy.yaml"
+PACK = ROOT / "examples" / "packs" / "example-org"
 
 class TestPolicy(unittest.TestCase):
     def test_no_policy_keeps_current_behavior(self):
@@ -58,6 +60,29 @@ class TestPolicy(unittest.TestCase):
                 code = main(["validate", str(dest), "--policy", str(EXAMPLE)])
             self.assertEqual(code, 1)
             self.assertIn("violates rule cost_center_allow", err.getvalue())
+
+    def test_prod_only_narrows_environments_and_copies_no_template(self):
+        org = load_policy(PACK / "policy.yaml")
+        prod = load_policy(PACK / "prod-only.yaml")
+        example = load_policy(EXAMPLE)
+        self.assertEqual(org, example)
+        self.assertEqual(prod["name"], "example-org")
+        for key, value in org.items():
+            if key == "environments":
+                continue
+            self.assertEqual(prod[key], value)
+        self.assertEqual(prod["project_allow"], r"^[a-z][a-z0-9-]{1,40}$")
+        self.assertEqual(prod["environments"], ["prod"])
+        self.assertEqual(set(prod) - {"environments"}, set(org) - {"environments"})
+        allowed = {**GOOD, "team": "platform", "environment": "prod"}
+        self.assertEqual(enforce_policy(allowed, prod), [])
+        blocked = enforce_policy({**GOOD, "team": "platform"}, prod)
+        self.assertTrue(any("violates rule environments (example-org)" in e for e in blocked))
+        self.assertEqual(
+            (PACK / "templates.txt").read_text().split(),
+            ["ml-pipeline", "agent", "data-pipeline"],
+        )
+        self.assertEqual(list(PACK.rglob("template.yaml")), [])
 
 if __name__ == "__main__":
     unittest.main()

@@ -252,6 +252,7 @@ recommendation, no code changes.
 - `goldenpath catalog` prints a Backstage Component and can write `catalog-info.yaml`. It does not call Backstage.
 - `goldenpath report` prints one note per named path. The first line is the path you passed, then the identity fields and the policy rule when one fails. It does not scan for projects, write a file, or phone home. A hosted registry is still not a command.
 - `init` writes `template_stamp`, a sha256 of the template files it copied. `report` prints it only when the yaml already has the key. A blessed-hash comparison on a hosted view is still not a command.
+- The docs pages are markdown under `docs/`. They are not a published website. `examples/packs/example-org` is the policy pack. `prod-only.yaml` changes only `environments` to `prod`. The pack has no `template.yaml`.
 - Template update/drift for an already generated `main.py` is not a command. `doctor --fix` rewrites only Dockerfile labels, the CI env block, and the README header. `upgrade --check` reports Terraform pin bumps and edits nothing.
 - An eval harness template (a dataset path, a judge prompt, MLflow evals) is not built. The package must not depend on MLflow.
 - Multi-container deploy is the optional `deploy_file` key. It is shipped. `goldenpath compose` still only checks Terraform pins and can write a thin root. It does not apply. No scheduler, no remote host, and no `terraform apply`.

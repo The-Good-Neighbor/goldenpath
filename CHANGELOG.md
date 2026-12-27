@@ -4,6 +4,10 @@
 
 First public cut. Not published to PyPI.
 
+- Docs pages under `docs/` cover the project, containers, Terraform
+  pins, cost, catalog, and report. They are markdown, not a published
+  website. `examples/packs/example-org` is a policy pack. `prod-only.yaml`
+  allows only `prod`. It does not contain a `template.yaml`.
 - `init` writes `template_stamp` into `config/project.yaml`. The value
   is a sha256 of the template files that were copied, not of the project
   after someone edits it. `report` prints the key only when it is already
