@@ -8,10 +8,11 @@ First public cut. Not published to PyPI.
   is a sha256 of the template files that were copied, not of the project
   after someone edits it. `report` prints the key only when it is already
   there. Nothing is uploaded.
-- `goldenpath report` prints one note per path: the identity fields and
-  the policy result. `template_version` is printed only when the yaml
-  already has it. A missing path exits 2 and the other paths are still
-  printed. It writes nothing and does not phone home.
+- `goldenpath report` prints one note per path. The first line is the path
+  you passed, then the identity fields and the policy result.
+  `template_version` is printed only when the yaml already has it. A
+  missing path exits 2 and the other paths are still printed. It writes
+  nothing and does not phone home.
 - Docs name three jobs: the project, container deploy, and Terraform pins.
   `compose` and `upgrade --check` do not run Terraform. The thin root's
   module `source` is a pin, not a registry Terraform can fetch. The CLI is

@@ -152,7 +152,7 @@ def cmd_report(a):
         try:
             policy = discover_policy(explicit, project_dir=project_dir)
         except PolicyError as exc:
-            blocks.append(report_block(meta, [f"policy: {exc}"]))
+            blocks.append(report_block(meta, [f"policy: {exc}"], raw))
             code = max(code, 1)
             continue
         if not policy:
@@ -164,7 +164,7 @@ def cmd_report(a):
                 code = max(code, 1)
             else:
                 policy_lines = ["policy: ok"]
-        blocks.append(report_block(meta, policy_lines))
+        blocks.append(report_block(meta, policy_lines, raw))
     if blocks:
         print("\n\n".join(blocks))
     return code

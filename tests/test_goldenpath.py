@@ -238,6 +238,7 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(code, 1, err.getvalue())
             self.assertEqual(err.getvalue(), "")
             first = "\n".join([
+                "path: " + str(plain),
                 "name: churn-model",
                 "project: churn",
                 "owner: adam",
@@ -249,6 +250,7 @@ class TestCLI(unittest.TestCase):
                 "policy: none",
             ])
             second = "\n".join([
+                "path: " + str(limited),
                 "name: churn-model",
                 "project: churn",
                 "owner: adam",

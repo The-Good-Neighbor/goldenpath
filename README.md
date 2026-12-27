@@ -27,8 +27,8 @@ Three jobs, and they do not call each other:
 
 `cost` prints Prometheus labels and a Grafana panel. It does not query
 Prometheus. `catalog` prints a Backstage Component. It does not call
-Backstage. `report` prints the owner, project, cost center, and policy
-result for each path you name. It writes nothing and does not phone home.
+Backstage. `report` prints the path you named, then the owner, project, cost
+center, and policy result. It writes nothing and does not phone home.
 `init` records `template_stamp`, a hash of the template files it copied.
 That hash is not a hash of files edited later, and it is not uploaded.
 A paid control plane is a design note in `SPEC.md`, not a command.
@@ -53,9 +53,10 @@ record as AWS tags, MLflow tags, Docker labels, and Kubernetes labels.
 It writes nothing and does not query Prometheus. `catalog` prints a
 Backstage Component from the same record. It writes `catalog-info.yaml`
 only with `--write` and does not call Backstage. `report` prints that
-record for each path you pass, and names the policy rule when one fails.
-It also prints `template_stamp` when `init` wrote one. It does not look
-for other projects, and it writes nothing.
+record for each path you pass. The first line is that path, so two
+projects with the same name stay distinct. It names the policy rule when
+one fails, and it prints `template_stamp` when `init` wrote one. It does
+not look for other projects, and it writes nothing.
 `doctor` compares the Dockerfile, the CI env block, and the README header
 with the yaml. `--fix` rewrites those derived files only. `check` runs
 `validate` and `doctor` and does not rewrite. An optional policy file can
