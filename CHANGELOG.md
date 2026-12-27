@@ -4,6 +4,10 @@
 
 First public cut. Not published to PyPI.
 
+- `goldenpath catalog` prints a Backstage Component from
+  `config/project.yaml`. The label keys use the Prometheus form and the
+  values stay as they are in the yaml. `--write` saves `catalog-info.yaml`
+  and does not edit `project.yaml`. It does not call Backstage.
 - `goldenpath cost` prints the project tags as Prometheus labels and a
   Grafana panel the person pastes. `goldenpath:cost-center` becomes
   `goldenpath_cost_center`. It writes nothing and does not query Prometheus.

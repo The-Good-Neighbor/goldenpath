@@ -3,6 +3,7 @@ from pathlib import Path
 import yaml
 from .schema import validate_metadata, normalize, ENVIRONMENTS, TEMPLATES
 from .generate import generate
+from .catalog import catalog_document
 from .tags import format_tags, grafana_panel
 from .templates import TemplateError, template_names
 from .doctor import doctor, entrypoint_problems
@@ -114,6 +115,26 @@ def cmd_cost(a):
         print("error: fix metadata first: " + "; ".join(errors), file=sys.stderr); return 1
     print(format_tags(meta, "prometheus"))
     print(grafana_panel())
+    return 0
+
+def _project_dir(path):
+    p = Path(path)
+    if p.is_dir():
+        return p
+    if p.name == "project.yaml" and p.parent.name == "config":
+        return p.parent.parent
+    return p.parent
+
+def cmd_catalog(a):
+    try: meta = _load(a.path)
+    except FileNotFoundError as e: print(f"error: {e}", file=sys.stderr); return 2
+    errors = validate_metadata(meta, templates=_allowed_templates())
+    if errors:
+        print("error: fix metadata first: " + "; ".join(errors), file=sys.stderr); return 1
+    text = catalog_document(meta)
+    print(text, end="" if text.endswith("\n") else "\n")
+    if a.write:
+        (_project_dir(a.path) / "catalog-info.yaml").write_text(text)
     return 0
 
 def _fit_target(path, target_name):
@@ -291,6 +312,11 @@ def main(argv=None):
     cost = sub.add_parser("cost", help="print Prometheus labels and a Grafana panel")
     cost.add_argument("path", nargs="?", default=".")
     cost.set_defaults(fn=cmd_cost)
+    cat = sub.add_parser("catalog", help="print a Backstage Component")
+    cat.add_argument("path", nargs="?", default=".")
+    cat.add_argument("--write", action="store_true",
+                     help="write catalog-info.yaml; does not edit project.yaml")
+    cat.set_defaults(fn=cmd_catalog)
     d = sub.add_parser("doctor", help="check Dockerfile, CI env, and README against project.yaml")
     d.add_argument("path", nargs="?", default=".")
     d.add_argument("--fix", action="store_true",

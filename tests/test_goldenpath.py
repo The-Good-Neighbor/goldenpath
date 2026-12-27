@@ -116,6 +116,51 @@ class TestCLI(unittest.TestCase):
                 code = main(["cost", str(Path(d) / "absent")])
             self.assertEqual(code, 2, missing.getvalue())
             self.assertIn("not found", missing.getvalue())
+    def test_catalog_prints_a_component_and_writes_only_with_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "churn-model"
+            generate({**GOOD, "compute_target": "rtx4070"}, dest)
+            yaml_path = dest / "config" / "project.yaml"
+            before = yaml_path.read_text()
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["catalog", str(dest)])
+            text = out.getvalue()
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertFalse((dest / "catalog-info.yaml").exists())
+            self.assertEqual(yaml_path.read_text(), before)
+            self.assertIn("apiVersion: backstage.io/v1alpha1", text)
+            self.assertIn("kind: Component", text)
+            self.assertIn("name: churn-model", text)
+            self.assertIn("goldenpath_cost_center: CC-1042", text)
+            self.assertIn("goldenpath_template: ml-pipeline", text)
+            self.assertIn("goldenpath_compute_target: rtx4070", text)
+            self.assertIn("lifecycle: dev", text)
+            self.assertIn("owner: adam", text)
+            self.assertNotIn("CC_1042", text)
+            self.assertNotIn("ml_pipeline", text)
+            self.assertNotIn("apiVersion: v1\n", text)
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = main(["catalog", str(dest), "--write"])
+            self.assertEqual(code, 0, err.getvalue())
+            written = (dest / "catalog-info.yaml").read_text()
+            self.assertEqual(written, out.getvalue())
+            self.assertEqual(yaml_path.read_text(), before)
+            meta = yaml.safe_load(before)
+            meta["environment"] = "production"
+            yaml_path.write_text(yaml.safe_dump(meta))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main(["catalog", str(dest), "--write"])
+            self.assertEqual(code, 1, err.getvalue())
+            self.assertIn("environment", err.getvalue())
+            self.assertEqual((dest / "catalog-info.yaml").read_text(), written)
+            missing = io.StringIO()
+            with contextlib.redirect_stderr(missing):
+                code = main(["catalog", str(Path(d) / "absent")])
+            self.assertEqual(code, 2, missing.getvalue())
+            self.assertIn("not found", missing.getvalue())
     def test_init_omitted_fields_use_defaults(self):
         from goldenpath.defaults import default_owner
         with tempfile.TemporaryDirectory() as d:

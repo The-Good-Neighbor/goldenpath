@@ -28,7 +28,9 @@ plane.
 cost center, and environment into `config/project.yaml`. `tags` prints that
 record as AWS tags, MLflow tags, Docker labels, and Kubernetes labels.
 `cost` prints the same record as Prometheus labels and a Grafana panel.
-It writes nothing and does not query Prometheus.
+It writes nothing and does not query Prometheus. `catalog` prints a
+Backstage Component from the same record. It writes `catalog-info.yaml`
+only with `--write` and does not call Backstage.
 `doctor` compares the Dockerfile, the CI env block, and the README header
 with the yaml. `--fix` rewrites those derived files only. `check` runs
 `validate` and `doctor` and does not rewrite. An optional policy file can
@@ -156,6 +158,7 @@ goldenpath init churn-model --owner adam --cost-center CC-1042 \
 goldenpath validate churn-model
 goldenpath tags churn-model --format all   # aws | mlflow | docker | k8s
 goldenpath cost churn-model                # Prometheus labels and a Grafana panel
+goldenpath catalog churn-model             # Backstage Component; add --write to save it
 goldenpath doctor churn-model              # Dockerfile, CI env, README vs project.yaml
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails

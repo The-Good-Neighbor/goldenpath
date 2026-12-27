@@ -104,6 +104,10 @@ goldenpath tags [path] [--format aws|mlflow|docker|k8s|prometheus|all]
                            # all stays the four dialects. prometheus is explicit.
 goldenpath cost [path]     # Prometheus labels and a Grafana panel. Writes nothing.
                            # The panel groups SERIES by goldenpath_cost_center.
+goldenpath catalog [path] [--write]
+                           # print a Backstage Component. --write saves
+                           # catalog-info.yaml and does not edit project.yaml.
+                           # It does not call Backstage.
 goldenpath doctor [path] [--fix]  # exit 0 clean, 1 drift, 2 missing or invalid
 goldenpath check [path]        # validate, then doctor; non-zero if either fails
 goldenpath connect aws [--profile NAME] [--region REGION] [--access-role ARN]
