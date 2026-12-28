@@ -4,6 +4,9 @@
 
 First public cut. Not published to PyPI.
 
+- `train` includes `tracking.log_fit(intercept, slope, residual)`. The
+  caller installs MLflow. `goldenpath run` does not call the hook, and the
+  package does not depend on MLflow.
 - `init --template train` fits the rows in `fixtures/sample-v1.yaml` and
   writes `artifacts/fit.txt` with the intercept and slope. `goldenpath run`
   prints `dataset_id`, `device_class`, `metric`, and `value`. `value` is

@@ -23,7 +23,7 @@ class TestMLflowTemplates(unittest.TestCase):
 
     def test_tracking_tag_keys_match_tag_map(self):
         expected = set(tag_map(GOOD))
-        for template in ("ml-pipeline", "agent", "data-pipeline", "eval"):
+        for template in ("ml-pipeline", "agent", "data-pipeline", "eval", "train"):
             meta = {**GOOD, "template": template}
             with tempfile.TemporaryDirectory() as d:
                 dest = Path(d) / meta["name"]

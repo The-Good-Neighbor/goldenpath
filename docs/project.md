@@ -10,6 +10,6 @@
 
 `init --template compare` writes line fixtures. `run` prints `data_id`, `metric`, `value`, and `count`. A mismatch still exits 0. `fixtures/prompt.txt` is not read. The example-org pack does not allow `compare`.
 
-`init --template train` writes `fixtures/sample-v1.yaml`. `run` fits those rows, writes `artifacts/fit.txt`, and prints `dataset_id`, `device_class`, `metric`, and `value`. `value` is the residual. When `device_class` is omitted the line is `cpu`. It does not look at a GPU and it does not call a remote model. The example-org pack does not allow `train`.
+`init --template train` writes `fixtures/sample-v1.yaml`. `run` fits those rows, writes `artifacts/fit.txt`, and prints `dataset_id`, `device_class`, `metric`, and `value`. `value` is the residual. When `device_class` is omitted the line is `cpu`. It does not look at a GPU and it does not call a remote model. `tracking.log_fit` can log the intercept, slope, and residual when the project has MLflow. goldenpath does not call that hook. The example-org pack does not allow `train`.
 
 An optional policy file can restrict fields. With no policy file, those extra rules do not apply. `examples/packs/example-org/` holds two policy files an org can copy. `prod-only.yaml` allows the environment `prod` only.

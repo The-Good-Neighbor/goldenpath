@@ -24,6 +24,8 @@ files:
     dest: src/{{pkg}}/__init__.py
   - src: main.py
     dest: src/{{pkg}}/main.py
+  - src: tracking.py
+    dest: src/{{pkg}}/tracking.py
   - src: sample-v1.yaml
     dest: fixtures/sample-v1.yaml
   - src: Dockerfile.tpl

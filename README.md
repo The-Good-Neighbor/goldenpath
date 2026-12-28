@@ -87,7 +87,9 @@ dependencies.
   `artifacts/fit.txt`, and prints `dataset_id`, `device_class`, `metric`,
   and `value`. `value` is the residual. When `device_class` is omitted the
   line is `cpu`. It does not look at a GPU and it does not call a remote
-  model. The example-org pack does not allow this template.
+  model. `tracking.log_fit` can log the intercept, slope, and residual when
+  this project has MLflow. goldenpath does not call that hook and does not
+  depend on MLflow. The example-org pack does not allow this template.
 - `ml-pipeline` does not need MLflow. Set `entry` to a command that already
   prints, or set `entry_file: config/entry.local` and put the command in
   that gitignored file. Set one of those, not both. The command is not a

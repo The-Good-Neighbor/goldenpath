@@ -58,6 +58,12 @@ class TestTrainTemplate(unittest.TestCase):
             self.assertNotIn("dataset_id", meta)
             text = (dest / "src" / "churn_model" / "main.py").read_text()
             self.assertNotIn("import mlflow", text)
+            self.assertNotIn("tracking", text)
+            hook = (dest / "src" / "churn_model" / "tracking.py").read_text()
+            self.assertIn("import mlflow", hook)
+            self.assertIn('log_metric("intercept"', hook)
+            self.assertIn('log_metric("slope"', hook)
+            self.assertIn('log_metric("residual"', hook)
             for word in ("cuda", "torch", "nvidia", "subprocess"):
                 self.assertNotIn(word, text)
             proc = _run_main(dest)

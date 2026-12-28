@@ -223,7 +223,10 @@ not allow `compare`. `train` reads `fixtures/sample-v1.yaml` and prints
 `dataset_id`, `device_class`, `metric`, and `value`. `value` is the residual
 of the line fit to the shipped rows, and `artifacts/fit.txt` holds the
 intercept and slope. When `device_class` is omitted the line is `cpu`. It
-does not look at a GPU and it does not call a remote model. The
+does not look at a GPU and it does not call a remote model.
+`tracking.log_fit` can log the intercept, slope, and residual when the
+project has MLflow. goldenpath does not call that hook and does not depend
+on MLflow. The
 example-org pack does not allow `train`. A new directory is usable without
 changing the CLI. This is the community-contribution surface.
 
