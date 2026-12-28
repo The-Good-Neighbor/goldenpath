@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 ENVIRONMENTS = ("sandbox", "dev", "test", "staging", "prod")
-TEMPLATES = ("ml-pipeline", "agent", "data-pipeline", "eval")
+TEMPLATES = ("ml-pipeline", "agent", "data-pipeline", "eval", "compare")
 REQUIRED = ("name", "owner", "project", "cost_center", "environment", "template")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 LOCAL_ENTRY = "config/entry.local"

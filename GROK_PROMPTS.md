@@ -256,6 +256,7 @@ recommendation, no code changes.
 - Template update/drift for an already generated `main.py` is not a command. `doctor --fix` rewrites only Dockerfile labels, the CI env block, and the README header. `upgrade --check` reports Terraform pin bumps and edits nothing.
 - Five to ten teams running `goldenpath report` is backlog. It is not a command. The example pack and a two-org fixture are not those teams. This does not block the next ticket, and it is not a reason to build the hosted registry.
 - `init --template eval` writes a local scorer, a golden file, a judge prompt, and an MLflow hook the person runs later. The package does not depend on MLflow and does not call a model. The example-org pack does not allow `eval`.
+- `init --template compare` prints `data_id`, `metric`, `value`, and `count` from shipped line fixtures. A mismatch still exits 0. `--record` stores that stdout. The package does not call a model. The example-org pack does not allow `compare`.
 - Multi-container deploy is the optional `deploy_file` key. It is shipped. `goldenpath compose` still only checks Terraform pins and can write a thin root. It does not apply. No scheduler, no remote host, and no `terraform apply`.
 
 ## Addendum ticket (insert after Ticket 1): homelab target registry

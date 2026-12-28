@@ -2,7 +2,7 @@
 name: goldenpath
 description: >
   Use and troubleshoot goldenpath, the Apache-2.0 CLI that scaffolds an ML,
-  agent, data-pipeline, or eval project and stamps required ownership metadata onto
+  agent, data-pipeline, eval, or compare project and stamps required ownership metadata onto
   tags. Use when the user runs /goldenpath, or asks to init, validate, tag,
   doctor, check, status, deploy, connect aws, compose, upgrade, run, list targets, discover this machine, onboard targets, or open the local UI for a goldenpath project, fix a policy or metadata
   error, add a template, check a composition of pinned modules, or explain why Docker, CI, MLflow, or Kubernetes
@@ -40,7 +40,7 @@ goldenpath package itself must not depend on MLflow. Generated projects may.
 The README section of the same name is the map. This version can:
 
 - Stamp owner, project, cost center, and environment, then print or check those tags (`init`, `validate`, `tags`, `cost`, `catalog`, `report`, `doctor`, `check`). `cost` prints Prometheus labels and a Grafana panel. It writes nothing and does not query Prometheus. `catalog` prints a Backstage Component. `--write` saves `catalog-info.yaml` and does not edit `project.yaml` or call Backstage. `report` prints one note per path. The first line is the path you passed, then a policy rule that failed, and `template_stamp` when `init` wrote one. It writes nothing and does not look past those paths. An optional policy file can restrict the fields.
-- Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `eval` scores `evals/answers.yaml` against `evals/golden.yaml` and prints a pass or fail line per case. It does not call a model. `evals/judge.txt` is the prompt. `tracking.py` can log the counts when the project has MLflow. goldenpath does not call that hook. The example-org pack does not allow `eval`. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
+- Run the generated entrypoint on this machine (`run`). `agent` works without MLflow. `data-pipeline` needs it on this interpreter. `eval` scores `evals/answers.yaml` against `evals/golden.yaml` and prints a pass or fail line per case. It does not call a model. `evals/judge.txt` is the prompt. `tracking.py` can log the counts when the project has MLflow. goldenpath does not call that hook. The example-org pack does not allow `eval`. `compare` pairs `fixtures/answers.txt` with `fixtures/golden.txt` and prints `data_id`, `metric`, `value`, and `count`. A mismatch still exits 0. `fixtures/prompt.txt` is not read. It does not call a model. The example-org pack does not allow `compare`. `ml-pipeline` runs an `entry` command, or a gitignored `config/entry.local`, not both, without a shell, and writes the output back. Only a bare `python` or `python3` is rewritten to this interpreter. A path is run as given.
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
@@ -168,8 +168,9 @@ metric and does not require MLflow. `data-pipeline` still does.
 - `owner`: handle or email, no spaces.
 - `cost_center`: letters, digits, `.`, `_`, `-`, no spaces.
 - `environment`: `sandbox`, `dev`, `test`, `staging`, or `prod`.
-- `template`: `ml-pipeline`, `agent`, `data-pipeline`, or `eval`, unless a
-  discovered template adds a name. The example-org pack does not allow `eval`.
+- `template`: `ml-pipeline`, `agent`, `data-pipeline`, `eval`, or `compare`,
+  unless a discovered template adds a name. The example-org pack does not
+  allow `eval` or `compare`.
 
 Built-in templates live in `templates/<name>/` in a checkout, and in
 `goldenpath/builtin_templates/` inside a wheel. A directory of the same name

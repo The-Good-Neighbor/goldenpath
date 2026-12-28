@@ -4,6 +4,12 @@
 
 First public cut. Not published to PyPI.
 
+- `init --template compare` writes `fixtures/golden.txt`,
+  `fixtures/answers.txt`, and `fixtures/prompt.txt`. `goldenpath run` prints
+  `data_id`, `metric`, `value`, and `count`. `value` is how many lines match
+  by position. A mismatch still exits 0. The prompt file is not read. The
+  command does not call a model. `--record` stores that stdout. The
+  example-org pack does not allow `compare`.
 - `init --template eval` writes a local scorer, `evals/golden.yaml`,
   `evals/answers.yaml`, and `evals/judge.txt`. `goldenpath run` prints one
   pass or fail line per case. It does not call a model. `tracking.py` can

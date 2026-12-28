@@ -8,4 +8,6 @@
 
 `init --template eval` writes a scorer. `run` compares `evals/answers.yaml` with `evals/golden.yaml` and prints a pass or fail line per case. It does not call a model. `evals/judge.txt` is the prompt. The example-org pack does not allow `eval`.
 
+`init --template compare` writes line fixtures. `run` prints `data_id`, `metric`, `value`, and `count`. A mismatch still exits 0. `fixtures/prompt.txt` is not read. The example-org pack does not allow `compare`.
+
 An optional policy file can restrict fields. With no policy file, those extra rules do not apply. `examples/packs/example-org/` holds two policy files an org can copy. `prod-only.yaml` allows the environment `prod` only.
