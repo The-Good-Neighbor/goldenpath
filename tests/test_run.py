@@ -60,7 +60,13 @@ class TestFirstRun(unittest.TestCase):
                     self.assertEqual(meta["template"], "agent")
                     self.assertEqual(meta["project"], "first-run")
                     next_lines = [line for line in out.getvalue().splitlines() if line.startswith("Next:")]
-                    self.assertEqual(next_lines, ["Next: cd first-run && goldenpath run"])
+                    self.assertEqual(
+                        next_lines,
+                        [
+                            "Next: set entry in config/project.yaml to the command that already prints, "
+                            "then cd first-run && goldenpath run"
+                        ],
+                    )
                     self.assertEqual(main(["check", str(project)]), 0)
                     os.chdir(project)
                     self.assertEqual(main(["run"]), 0)
