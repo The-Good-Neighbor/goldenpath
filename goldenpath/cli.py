@@ -71,6 +71,8 @@ def _next_run(dest, template):
             "Next: set entry in config/project.yaml to the command that already prints, "
             f"then {run}"
         )
+    if template == "eval":
+        return f"Next: {run}. It scores the shipped answers and does not call a model."
     return f"Next: {run}"
 
 def _load(path):

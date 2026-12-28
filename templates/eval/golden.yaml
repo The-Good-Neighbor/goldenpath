@@ -1,0 +1,4 @@
+- id: greet
+  expected: hello
+- id: farewell
+  expected: goodbye

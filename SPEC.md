@@ -28,8 +28,8 @@ and that metadata is propagated into every system the project touches, so
 cost and ownership data is clean from day one.
 
 ## MVP scope (v0.1, built)
-1. `goldenpath init <name>` — scaffold from one of three templates
-   (`ml-pipeline`, `agent`, `data-pipeline`). Omitted metadata defaults to
+1. `goldenpath init <name>` — scaffold from a built-in template
+   (`ml-pipeline`, `agent`, `data-pipeline`, `eval`). Omitted metadata defaults to
    owner from git config, cost center `personal`, environment `dev`, and
    template `agent`. An explicit blank or invalid value is rejected.
 2. Generated project: README, `pyproject.toml`, src layout,
@@ -61,7 +61,7 @@ Single source of truth: `config/project.yaml` in each generated project.
 | `project` | yes | lowercase slug (defaults to `name`) |
 | `cost_center` | yes | alphanumeric + `._-`, no spaces |
 | `environment` | yes | one of `sandbox dev test staging prod` |
-| `template` | yes | one of `ml-pipeline agent data-pipeline` |
+| `template` | yes | one of `ml-pipeline agent data-pipeline eval` |
 | `description` | no | free text |
 | `team` | no (planned) | slug; reserved for control-plane grouping |
 
@@ -87,7 +87,7 @@ managed-by=goldenpath`. Downstream cost tools group by `cost-center` /
 ## CLI commands
 ```
 goldenpath init <name> [--owner <h>] [--cost-center <cc>] [--environment <env>]
-                       [--project <p>] [--template ml-pipeline|agent|data-pipeline]
+                       [--project <p>] [--template ml-pipeline|agent|data-pipeline|eval]
                        [--description <d>] [--output <dir>] [--force]
                        # defaults: git owner, personal, dev, template agent.
                        # Prints one next-step line. No prompt.
@@ -210,7 +210,12 @@ name). Each directory has a `template.yaml` manifest — name, description,
 variables with defaults, and a files list — plus template files that use
 `{{variable}}` placeholders. `config/project.yaml` is still written with
 PyYAML from the metadata mapping so quoting stays exact. Built-ins:
-`ml-pipeline`, `agent`, `data-pipeline`. A new directory is usable without
+`ml-pipeline`, `agent`, `data-pipeline`, and `eval`. `eval` scores
+`evals/answers.yaml` against `evals/golden.yaml` and prints a pass or fail
+line per case. `evals/judge.txt` is the prompt. The scorer does not call a
+model. `tracking.py` can log the counts when the project has MLflow.
+goldenpath does not call that hook and does not depend on MLflow. The
+example-org pack does not allow `eval`. A new directory is usable without
 changing the CLI. This is the community-contribution surface.
 
 ## Org policy
@@ -244,13 +249,17 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
    App Runner target (done). Terraform is `compose` / `compose --write` /
    `upgrade --check` only. It does not apply. The page set is markdown
    under `docs/`. It is not a published website.
-3. **Publish:** rename if needed, GitHub repo, PyPI, launch post; target
-   5–10 teams using it. The GitHub repo exists. PyPI is not the default.
+3. **Publish:** rename if needed, GitHub repo, PyPI, launch post. The
+   GitHub repo exists. PyPI is not the default. A launch post is not in
+   this repo.
 4. **Team adoption:** `examples/packs/example-org` is a policy pack and a
    list of template names. It is not a copy of the templates. `catalog`
    already prints a Component. An MLflow server and CloudZero are not
-   commands.
-5. **Control plane:** hosted registry/policy/audit — the paid tier.
+   commands. Five to ten teams using the tool is backlog in
+   `GROK_PROMPTS.md`. It is not a command and it does not stop the next
+   change. `eval` is a built-in the example pack does not allow.
+5. **Control plane:** hosted registry/policy/audit — the paid tier. Do not
+   build it until a team pays for the weekly list.
 
 ## Open questions for the owner
 1. **Name:** keep "goldenpath" or pick something ownable/trademarkable?

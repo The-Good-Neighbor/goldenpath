@@ -254,7 +254,8 @@ recommendation, no code changes.
 - `init` writes `template_stamp`, a sha256 of the template files it copied. `report` prints it only when the yaml already has the key. A blessed-hash comparison on a hosted view is still not a command.
 - The docs pages are markdown under `docs/`. They are not a published website. `examples/packs/example-org` is the policy pack. `prod-only.yaml` changes only `environments` to `prod`. The pack has no `template.yaml`.
 - Template update/drift for an already generated `main.py` is not a command. `doctor --fix` rewrites only Dockerfile labels, the CI env block, and the README header. `upgrade --check` reports Terraform pin bumps and edits nothing.
-- An eval harness template (a dataset path, a judge prompt, MLflow evals) is not built. The package must not depend on MLflow.
+- Five to ten teams running `goldenpath report` is backlog. It is not a command. The example pack and a two-org fixture are not those teams. This does not block the next ticket, and it is not a reason to build the hosted registry.
+- `init --template eval` writes a local scorer, a golden file, a judge prompt, and an MLflow hook the person runs later. The package does not depend on MLflow and does not call a model. The example-org pack does not allow `eval`.
 - Multi-container deploy is the optional `deploy_file` key. It is shipped. `goldenpath compose` still only checks Terraform pins and can write a thin root. It does not apply. No scheduler, no remote host, and no `terraform apply`.
 
 ## Addendum ticket (insert after Ticket 1): homelab target registry

@@ -1,0 +1,42 @@
+name: eval
+description: Score shipped answers against a golden file. Does not call a model.
+variables:
+  name: {}
+  owner: {}
+  project: {}
+  cost_center: {}
+  environment: {}
+  template:
+    default: eval
+  description:
+    default: ""
+  pkg: {}
+  template_version:
+    default: "0.1.0"
+files:
+  - src: README.md.tpl
+    dest: README.md
+  - src: pyproject.toml.tpl
+    dest: pyproject.toml
+  - dest: config/project.yaml
+    render: metadata
+  - src: __init__.py
+    dest: src/{{pkg}}/__init__.py
+  - src: main.py
+    dest: src/{{pkg}}/main.py
+  - src: tracking.py
+    dest: src/{{pkg}}/tracking.py
+  - src: golden.yaml
+    dest: evals/golden.yaml
+  - src: answers.yaml
+    dest: evals/answers.yaml
+  - src: judge.txt
+    dest: evals/judge.txt
+  - src: Dockerfile.tpl
+    dest: Dockerfile
+  - src: ci.yml.tpl
+    dest: .github/workflows/ci.yml
+  - src: gitignore
+    dest: .gitignore
+  - src: test_smoke.py
+    dest: tests/test_smoke.py

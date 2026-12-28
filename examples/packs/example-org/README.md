@@ -5,6 +5,7 @@ the file with `--policy`. `prod-only.yaml` allows the environment `prod`
 only. Every other field matches `policy.yaml`, including `name: example-org`
 and the project pattern.
 
-`templates.txt` names the built-in templates this org allows. Do not copy a
+`templates.txt` names the built-in templates this org allows. `eval` is a
+built-in. This pack does not allow it. Do not copy a
 template directory from this folder. There is not one here. An empty
 `template.yaml` would hide the real template.

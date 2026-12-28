@@ -1,0 +1,2 @@
+The answer matches the expected line or it does not.
+This file is the prompt. The scorer does not send it to a model.

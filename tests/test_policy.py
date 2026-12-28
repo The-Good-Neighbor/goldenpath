@@ -82,6 +82,7 @@ class TestPolicy(unittest.TestCase):
             (PACK / "templates.txt").read_text().split(),
             ["ml-pipeline", "agent", "data-pipeline"],
         )
+        self.assertNotIn("eval", org["templates"])
         self.assertEqual(list(PACK.rglob("template.yaml")), [])
 
 if __name__ == "__main__":

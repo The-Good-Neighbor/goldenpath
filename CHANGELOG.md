@@ -4,6 +4,12 @@
 
 First public cut. Not published to PyPI.
 
+- `init --template eval` writes a local scorer, `evals/golden.yaml`,
+  `evals/answers.yaml`, and `evals/judge.txt`. `goldenpath run` prints one
+  pass or fail line per case. It does not call a model. `tracking.py` can
+  log the counts when the project has MLflow. The package does not depend
+  on MLflow and does not call that hook. The example-org pack does not
+  allow `eval`. Five to ten teams using the tool is backlog, not a command.
 - Docs pages under `docs/` cover the project, containers, Terraform
   pins, cost, catalog, and report. They are markdown, not a published
   website. `examples/packs/example-org` is a policy pack. `prod-only.yaml`

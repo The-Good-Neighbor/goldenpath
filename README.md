@@ -74,6 +74,11 @@ dependencies.
   run when MLflow imports.
 - `data-pipeline` needs MLflow on that same interpreter. A missing import
   prints the next step instead of a traceback.
+- `eval` scores `evals/answers.yaml` against `evals/golden.yaml` and prints
+  one pass or fail line per case. It does not call a model. `evals/judge.txt`
+  is the prompt. `tracking.py` can log the counts when this project has
+  MLflow. goldenpath does not call that hook and does not depend on MLflow.
+  The example-org pack does not allow this template.
 - `ml-pipeline` does not need MLflow. Set `entry` to a command that already
   prints, or set `entry_file: config/entry.local` and put the command in
   that gitignored file. Set one of those, not both. The command is not a
@@ -330,7 +335,7 @@ repos:
       - id: goldenpath
 ```
 
-Templates: `ml-pipeline` · `agent` · `data-pipeline`, loaded from `templates/`
+Templates: `ml-pipeline` · `agent` · `data-pipeline` · `eval`, loaded from `templates/`
 in this repo. A directory dropped in `templates/` or
 `~/.config/goldenpath/templates/` (with a `template.yaml` manifest) is usable
 without changing the CLI.
