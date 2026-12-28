@@ -4,6 +4,9 @@
 
 First public cut. Not published to PyPI.
 
+- `init` writes `resources.store: none` and `resources.trigger: manual`.
+  A project that omits `resources` is still valid. Any other store or
+  trigger is rejected. `deploy` and `run` do not change.
 - `train` includes `tracking.log_fit(intercept, slope, residual)`. The
   caller installs MLflow. `goldenpath run` does not call the hook, and the
   package does not depend on MLflow.

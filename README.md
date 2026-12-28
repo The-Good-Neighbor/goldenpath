@@ -30,6 +30,9 @@ Prometheus. `catalog` prints a Backstage Component. It does not call
 Backstage. `report` prints the path you named, then the owner, project, cost
 center, and policy result. It writes nothing and does not phone home.
 `init` records `template_stamp`, a hash of the template files it copied.
+It also writes `resources.store: none` and `resources.trigger: manual`.
+A project that omits `resources` is still valid, and `deploy` and `run`
+do not change.
 That hash is not a hash of files edited later, and it is not uploaded.
 A paid control plane is a design note in `SPEC.md`, not a command.
 The same facts, one page each, are in [docs/index.md](docs/index.md).

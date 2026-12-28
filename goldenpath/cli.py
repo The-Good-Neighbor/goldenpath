@@ -35,7 +35,8 @@ def cmd_init(a):
     owner = default_owner() if a.owner is None else a.owner
     meta = {"name": a.name, "owner": owner, "project": a.project or a.name,
             "cost_center": a.cost_center, "environment": a.environment,
-            "template": a.template, "description": a.description or ""}
+            "template": a.template, "description": a.description or "",
+            "resources": {"store": "none", "trigger": "manual"}}
     meta = normalize(meta)
     errors = validate_metadata(meta, templates=_allowed_templates())
     errors.extend(_policy_problems(meta, getattr(a, "policy", None)))

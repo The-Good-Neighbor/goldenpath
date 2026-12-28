@@ -63,6 +63,7 @@ Single source of truth: `config/project.yaml` in each generated project.
 | `environment` | yes | one of `sandbox dev test staging prod` |
 | `template` | yes | one of `ml-pipeline agent data-pipeline eval compare train` |
 | `description` | no | free text |
+| `resources` | no | mapping. `init` writes `store: none` and `trigger: manual`. An omitted mapping is valid. Any other store or trigger is rejected. `deploy` and `run` do not read it yet. |
 | `team` | no (planned) | slug; reserved for control-plane grouping |
 
 Validation rejects blanks and invalid values at scaffold time — the whole

@@ -1,6 +1,6 @@
 # Project
 
-`init` writes `config/project.yaml`. The required fields are name, owner, project, cost center, environment, and template. `init` also writes `template_stamp`, a sha256 of the template files it copied. That hash is not a hash of files someone edits later, and it is not uploaded.
+`init` writes `config/project.yaml`. The required fields are name, owner, project, cost center, environment, and template. `init` also writes `template_stamp`, a sha256 of the template files it copied. That hash is not a hash of files someone edits later, and it is not uploaded. `init` writes `resources.store: none` and `resources.trigger: manual`. A file that omits `resources` is still valid. `deploy` and `run` do not read that block yet.
 
 `check` runs `validate` and `doctor`. It does not rewrite files. `doctor --fix` rewrites the Dockerfile labels, the CI env block, and the README header. It does not rewrite `main.py`.
 
