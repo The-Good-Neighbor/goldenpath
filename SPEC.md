@@ -63,7 +63,7 @@ Single source of truth: `config/project.yaml` in each generated project.
 | `environment` | yes | one of `sandbox dev test staging prod` |
 | `template` | yes | one of `ml-pipeline agent data-pipeline eval compare train` |
 | `description` | no | free text |
-| `resources` | no | mapping. `init` writes `store: none` and `trigger: manual`. An omitted mapping is valid. Any other store or trigger is rejected. `deploy` and `run` do not read it yet. |
+| `resources` | no | mapping. `init` writes `store: none` and `trigger: manual`. An omitted mapping is valid. `store` may be `directory` or `sqlite`. A local `deploy` then prints `resource: volume goldenpath-<project>-<environment>-data` and `resource: file /data`, or `resource: file /data/store.sqlite` for sqlite. `--apply` creates that volume and mounts it on the one container. For sqlite it also writes an empty `data/store.sqlite` and mounts that file at `/data/store.sqlite`. It does not add a container and it does not start a database server. `run` does not read the block. |
 | `team` | no (planned) | slug; reserved for control-plane grouping |
 
 Validation rejects blanks and invalid values at scaffold time — the whole

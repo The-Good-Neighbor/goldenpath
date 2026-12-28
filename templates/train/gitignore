@@ -7,5 +7,7 @@ mlruns/
 records/
 # Local command. Remove this line to commit it.
 config/entry.local
+# Local store. Remove this line to commit it.
+data/
 # Fit written by the entry. Remove this line to commit it.
 artifacts/

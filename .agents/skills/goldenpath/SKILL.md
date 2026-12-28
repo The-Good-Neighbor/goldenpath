@@ -137,8 +137,13 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 `template`. `description` is optional. `init` writes those keys plus
 `resources.store: none`, `resources.trigger: manual`, and
 `template_stamp`, a sha256 of the template source files it copied.
-An older file without `resources` is still valid. Any other store or
-trigger is rejected. `deploy` and `run` do not read the block.
+An older file without `resources` is still valid. `store` may be `none`,
+`directory`, or `sqlite`. Any other store or trigger is rejected. `run`
+does not read the block. A local `deploy` of `directory` prints one named
+volume and `resource: file /data`. `sqlite` prints `resource: file
+/data/store.sqlite`. `--apply` creates that volume and mounts it on the
+one container. For sqlite it also writes an empty `data/store.sqlite`.
+It does not add a container or start a database server.
 `config/project.yaml` is not part of that hash. The owner and the project
 name do not change it. A later edit of the generated project does not
 change the stored value. When the key is present it must be 64 lowercase
@@ -147,7 +152,7 @@ prints it only when the key is already there. Nothing uploads it.
 Add any other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
-`entry`, `entry_cwd`, `entry_file`, `deploy_file`, and `resources` are optional and are checked when present. `resources` may set `store: none` and `trigger: manual`. Other values are rejected. Absent, `deploy` and `run` are unchanged. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
+`entry`, `entry_cwd`, `entry_file`, `deploy_file`, and `resources` are optional and are checked when present. `resources` may set `store` to `none`, `directory`, or `sqlite`, and `trigger: manual`. Other values are rejected. Absent, `deploy` is unchanged. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
 job cannot also need `cuda`. On `run`, `device_class: cpu` prints
 `device_class: cpu`, `gpu_used: false`, and `This cpu job runs on this
 machine.`, including when no target is named. A CPU job is not described as

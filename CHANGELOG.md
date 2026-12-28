@@ -4,9 +4,17 @@
 
 First public cut. Not published to PyPI.
 
+- `resources.store: sqlite` uses the same named volume and prints
+  `resource: file /data/store.sqlite`. `--apply` writes an empty
+  `data/store.sqlite` and mounts it on the one container. It does not
+  start a database server.
+- `resources.store: directory` makes a local `deploy` print one named
+  volume and the file `/data`. `--apply` creates that volume and mounts
+  it on the one container. It does not add a container and it does not
+  start a database. `run` does not read the block.
 - `init` writes `resources.store: none` and `resources.trigger: manual`.
   A project that omits `resources` is still valid. Any other store or
-  trigger is rejected. `deploy` and `run` do not change.
+  trigger is rejected. `store: none` does not change `deploy` or `run`.
 - `train` includes `tracking.log_fit(intercept, slope, residual)`. The
   caller installs MLflow. `goldenpath run` does not call the hook, and the
   package does not depend on MLflow.

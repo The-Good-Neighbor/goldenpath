@@ -49,7 +49,7 @@ class TestResources(unittest.TestCase):
     def test_other_values_are_rejected(self):
         cases = (
             "none",
-            {"store": "directory"},
+            {"store": "postgres"},
             {"trigger": "always_on"},
             {"store": "none", "trigger": "manual", "port": 8080},
         )
@@ -92,3 +92,89 @@ class TestResources(unittest.TestCase):
                     self.assertEqual(run_project(declared, capture=True), 0)
             self.assertEqual(plain_run.getvalue(), declared_run.getvalue())
             self.assertEqual(declared_run.getvalue(), "hello world\n")
+
+    def test_directory_dry_run_names_the_volume_and_creates_nothing(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "directory", "trigger": "manual"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            self.assertEqual(main(["validate", str(dest)]), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=False, runner=lambda argv: calls.append(argv) or 0)
+            text = out.getvalue()
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [])
+            self.assertIn("resource: volume goldenpath-churn-dev-data", text)
+            self.assertIn("resource: file /data", text)
+            self.assertIn("resource: container goldenpath-churn-dev (service)", text)
+            self.assertEqual(text.count("docker run"), 1)
+            self.assertNotIn("postgres", text)
+            self.assertIn("dry-run: no resources will be created", text)
+
+    def test_directory_apply_creates_one_volume_and_one_container(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "directory", "trigger": "manual"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=True, runner=lambda argv: calls.append(list(argv)) or 0)
+            self.assertEqual(code, 0)
+            self.assertEqual(calls[0], ["docker", "volume", "create", "goldenpath-churn-dev-data"])
+            self.assertEqual(calls[1][:2], ["docker", "build"])
+            self.assertEqual(calls[2][:2], ["docker", "run"])
+            self.assertIn("--volume", calls[2])
+            self.assertIn("goldenpath-churn-dev-data:/data", calls[2])
+            self.assertEqual(sum(1 for argv in calls if argv[:2] == ["docker", "run"]), 1)
+            self.assertNotIn("postgres", out.getvalue())
+            self.assertFalse((dest / "data" / "store.sqlite").exists())
+
+    def test_sqlite_dry_run_names_the_database_and_creates_nothing(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "sqlite", "trigger": "manual"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            self.assertEqual(main(["validate", str(dest)]), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=False, runner=lambda argv: calls.append(argv) or 0)
+            text = out.getvalue()
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [])
+            self.assertIn("resource: volume goldenpath-churn-dev-data", text)
+            self.assertIn("resource: file /data/store.sqlite", text)
+            self.assertEqual(text.count("docker run"), 1)
+            self.assertIn("dry-run: no resources will be created", text)
+            self.assertFalse((dest / "data" / "store.sqlite").exists())
+
+    def test_sqlite_apply_creates_one_empty_database_and_one_container(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "sqlite", "trigger": "manual"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=True, runner=lambda argv: calls.append(list(argv)) or 0)
+            database = dest / "data" / "store.sqlite"
+            self.assertEqual(code, 0)
+            self.assertEqual(calls[0], ["docker", "volume", "create", "goldenpath-churn-dev-data"])
+            self.assertEqual(calls[1][:2], ["docker", "build"])
+            self.assertEqual(calls[2][:2], ["docker", "run"])
+            self.assertTrue(any(arg.endswith("data/store.sqlite:/data/store.sqlite") for arg in calls[2]))
+            self.assertEqual(sum(1 for argv in calls if argv[:2] == ["docker", "run"]), 1)
+            self.assertTrue(database.is_file())
+            self.assertTrue(database.read_bytes().startswith(b"SQLite format 3"))
+            self.assertNotIn("postgres", out.getvalue())

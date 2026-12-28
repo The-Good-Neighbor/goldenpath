@@ -1,5 +1,6 @@
 """Deploy a project container. Dry-run is the default. No cloud SDK."""
 import shlex
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -37,12 +38,52 @@ def _names(meta):
     container = f"goldenpath-{meta['project']}-{meta['environment']}"
     return image, container
 
+def _store(meta):
+    """The store this project declared. Absent means none."""
+    resources = meta.get("resources")
+    if not isinstance(resources, dict):
+        return "none"
+    value = resources.get("store")
+    if value in (None, ""):
+        return "none"
+    return value
+
+
+def volume_name(meta):
+    """Named volume for a directory or sqlite store. Not a second container."""
+    _, container = _names(meta)
+    return f"{container}-data"
+
+
+def sqlite_file(project_dir):
+    """Host path of the empty database. The container sees /data/store.sqlite."""
+    return Path(project_dir) / "data" / "store.sqlite"
+
+
+def _create_sqlite(project_dir):
+    """Create an empty database file. This does not start a server."""
+    path = sqlite_file(project_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute("PRAGMA user_version = 0")
+        conn.commit()
+    finally:
+        conn.close()
+    return path
+
+
 def commands(meta, project_dir):
     """Return (image, container, build argv, run argv). Both create calls carry every tag."""
     image, container = _names(meta)
     labels = _label_args(meta)
     build = ["docker", "build", "--tag", image, *labels, str(project_dir)]
     run = ["docker", "run", "--name", container, *labels]
+    store = _store(meta)
+    if store in ("directory", "sqlite"):
+        run.extend(["--volume", f"{volume_name(meta)}:/data"])
+    if store == "sqlite":
+        run.extend(["--volume", f"{sqlite_file(project_dir)}:/data/store.sqlite"])
     if meta.get("template") == "agent":
         run.append("--detach")
     else:
@@ -60,6 +101,12 @@ def format_plan(meta, project_dir):
     lines.append(f"  image: {image}")
     for key, value in tag_map(meta).items():
         lines.append(f"  tag: {key}={value}")
+    store = _store(meta)
+    if store in ("directory", "sqlite"):
+        lines.append(f"resource: volume {volume_name(meta)}")
+        file_path = "/data/store.sqlite" if store == "sqlite" else "/data"
+        lines.append(f"resource: file {file_path}")
+        lines.append("command: " + shlex.join(["docker", "volume", "create", volume_name(meta)]))
     lines.append("command: " + shlex.join(build))
     lines.append("command: " + shlex.join(run))
     return "\n".join(lines)
@@ -185,11 +232,17 @@ def _deploy_local(root, meta, apply, runner):
     print(plan)
     run = runner or _docker
     _, _, build, start = commands(meta, root)
-    for argv in (build, start):
+    steps = []
+    if _store(meta) in ("directory", "sqlite"):
+        steps.append(["docker", "volume", "create", volume_name(meta)])
+    steps.extend((build, start))
+    for argv in steps:
         code = run(argv)
         if code != 0:
             print(f"error: command failed ({code}): {shlex.join(argv)}", file=sys.stderr)
             return code or 1
+        if argv[:3] == ["docker", "volume", "create"] and _store(meta) == "sqlite":
+            _create_sqlite(root)
     print(f"applied: {TARGET}")
     return 0
 

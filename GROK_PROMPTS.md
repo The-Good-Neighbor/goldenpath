@@ -259,7 +259,7 @@ recommendation, no code changes.
 - `init --template compare` prints `data_id`, `metric`, `value`, and `count` from shipped line fixtures. A mismatch still exits 0. `--record` stores that stdout. The package does not call a model. The example-org pack does not allow `compare`.
 - `init --template train` fits the shipped rows, writes `artifacts/fit.txt`, and prints `dataset_id`, `device_class`, `metric`, and `value`. `value` is the residual. Omitted `device_class` prints `cpu`. It does not look at a GPU and it does not call a remote model. `tracking.log_fit` logs the intercept, slope, and residual when the project has MLflow. goldenpath does not call that hook and does not depend on MLflow. The example-org pack does not allow `train`.
 - Multi-container deploy is the optional `deploy_file` key. It is shipped. `goldenpath compose` still only checks Terraform pins and can write a thin root. It does not apply. No scheduler, no remote host, and no `terraform apply`.
-- `init` writes `resources.store: none` and `resources.trigger: manual`. An omitted block is valid. `deploy` and `run` do not read it. A directory, SQLite, Postgres, an always-on container, and a schedule unit are not in this version.
+- `init` writes `resources.store: none` and `resources.trigger: manual`. An omitted block is valid. `store: directory` is one named volume mounted at `/data` on the one local container. `store: sqlite` is that same volume plus an empty `data/store.sqlite` mounted at `/data/store.sqlite`. Postgres, an always-on trigger, and a schedule unit are not in this version.
 
 ## Addendum ticket (insert after Ticket 1): homelab target registry
 

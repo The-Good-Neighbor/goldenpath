@@ -31,8 +31,12 @@ Backstage. `report` prints the path you named, then the owner, project, cost
 center, and policy result. It writes nothing and does not phone home.
 `init` records `template_stamp`, a hash of the template files it copied.
 It also writes `resources.store: none` and `resources.trigger: manual`.
-A project that omits `resources` is still valid, and `deploy` and `run`
-do not change.
+A project that omits `resources` is still valid. `store: directory` makes
+a local `deploy` print one named volume and the file `/data`.
+`store: sqlite` uses that same volume and the file `/data/store.sqlite`.
+`--apply` creates the volume, mounts it on the one container, and for
+sqlite writes an empty `data/store.sqlite`. It does not start a database
+server. `run` does not read the block.
 That hash is not a hash of files edited later, and it is not uploaded.
 A paid control plane is a design note in `SPEC.md`, not a command.
 The same facts, one page each, are in [docs/index.md](docs/index.md).
