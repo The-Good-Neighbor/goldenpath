@@ -4,12 +4,18 @@
 
 First public cut. Not published to PyPI.
 
+- `resources.trigger: always_on` detaches one container, publishes one
+  port, and sets `--restart unless-stopped` and one health check. The
+  port is `8080` unless `resources.port` is set. The template name does
+  not decide detach. `manual`, and an omitted trigger, is a `--rm` job.
+  `status` prints whether that container is running. `stop` runs
+  `docker stop` on that container only. `run` does not read the block.
 - `resources.store: postgres` makes a local `deploy` print
   `compose file: deploy/store.yaml`, the app container, and one postgres
   container. `--apply` writes that file and runs
   `docker compose -f deploy/store.yaml up -d`. The file has those two
-  services. The image is `postgres:16`, auth is trust, and no host port
-  or password is written. It does not run `psql`. It cannot be combined
+  services. The image is `postgres:16`, auth is trust, and the postgres
+  container has no host port or password. It does not run `psql`. It cannot be combined
   with `deploy_file`. `run` does not read the block.
 - `resources.store: sqlite` uses the same named volume and prints
   `resource: file /data/store.sqlite`. `--apply` writes an empty
@@ -22,8 +28,8 @@ First public cut. Not published to PyPI.
 - `init` writes `resources.store: none` and `resources.trigger: manual`.
   A project that omits `resources` is still valid. A store other than
   `none`, `directory`, `sqlite`, or `postgres` is rejected, and any
-  trigger other than `manual` is rejected. `store: none` does not change
-  `deploy` or `run`.
+  trigger other than `manual` or `always_on` is rejected. `store: none`
+  does not change `deploy` or `run`.
 - `train` includes `tracking.log_fit(intercept, slope, residual)`. The
   caller installs MLflow. `goldenpath run` does not call the hook, and the
   package does not depend on MLflow.

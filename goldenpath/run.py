@@ -288,12 +288,26 @@ def record_problems(path):
     return problems
 
 
-def report_status(path):
+def _container_state(name):
+    """Docker's status word for one container. A missing container is absent."""
+    completed = subprocess.run(
+        ["docker", "inspect", "-f", "{{.State.Status}}", name],
+        capture_output=True,
+        text=True,
+    )
+    if completed.returncode != 0:
+        return "absent"
+    return (completed.stdout or "").strip() or "absent"
+
+
+def report_status(path, probe=None):
     """Print the project name, the sidecar, and whether the hash matches.
 
     Does not start the entrypoint, write a file, or search from the home
     directory. A missing sidecar is said and returns 0. A hash mismatch
-    returns 1. A missing project returns 2.
+    returns 1. A missing project returns 2. An always-on project also
+    prints whether its container is running. That line does not change
+    the exit code.
     """
     root, config = _locate(path)
     if not config.is_file():
@@ -309,6 +323,18 @@ def report_status(path):
         print("  - name is required", file=sys.stderr)
         return 1
     print(str(meta["name"]))
+    resources = meta.get("resources")
+    project = meta.get("project")
+    environment = meta.get("environment")
+    if (
+        isinstance(resources, dict)
+        and resources.get("trigger") == "always_on"
+        and isinstance(project, str)
+        and isinstance(environment, str)
+    ):
+        container = f"goldenpath-{project}-{environment}"
+        state = (probe or _container_state)(container)
+        print(f"container: {container} {state}")
     sidecar = root / STATUS
     if not sidecar.is_file():
         print(f"{STATUS}: missing")

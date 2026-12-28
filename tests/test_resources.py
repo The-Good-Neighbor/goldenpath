@@ -4,9 +4,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import yaml
 from goldenpath.cli import main
-from goldenpath.deploy import run_deploy
+from goldenpath.deploy import run_deploy, stop_project
 from goldenpath.generate import generate
-from goldenpath.run import run_project
+from goldenpath.run import report_status, run_project
 
 GOOD = {"name": "churn-model", "owner": "adam", "project": "churn",
         "cost_center": "CC-1042", "environment": "dev", "template": "agent"}
@@ -50,7 +50,7 @@ class TestResources(unittest.TestCase):
         cases = (
             "none",
             {"store": "bucket"},
-            {"trigger": "always_on"},
+            {"trigger": "schedule"},
             {"store": "none", "trigger": "manual", "port": 8080},
         )
         with tempfile.TemporaryDirectory() as d:
@@ -110,7 +110,7 @@ class TestResources(unittest.TestCase):
             self.assertEqual(calls, [])
             self.assertIn("resource: volume goldenpath-churn-dev-data", text)
             self.assertIn("resource: file /data", text)
-            self.assertIn("resource: container goldenpath-churn-dev (service)", text)
+            self.assertIn("resource: container goldenpath-churn-dev (job)", text)
             self.assertEqual(text.count("docker run"), 1)
             self.assertNotIn("postgres", text)
             self.assertIn("dry-run: no resources will be created", text)
@@ -229,3 +229,172 @@ class TestResources(unittest.TestCase):
             self.assertNotIn("ports", document["services"]["postgres"])
             self.assertNotIn("psql", (dest / "deploy" / "store.yaml").read_text())
             self.assertIn("applied: local-docker", out.getvalue())
+
+    def test_always_on_dry_run_names_one_port_and_creates_nothing(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d, {**GOOD, "template": "ml-pipeline"})
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "none", "trigger": "always_on"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            self.assertEqual(main(["validate", str(dest)]), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=False, runner=lambda argv: calls.append(argv) or 0)
+            text = out.getvalue()
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [])
+            self.assertIn("resource: container goldenpath-churn-dev (service)", text)
+            self.assertEqual(text.count("resource: port"), 1)
+            self.assertIn("resource: port 8080", text)
+            self.assertEqual(text.count("--publish"), 1)
+            self.assertIn("--publish 8080:8080", text)
+            self.assertIn("--detach", text)
+            self.assertIn("--restart unless-stopped", text)
+            self.assertIn("--health-cmd", text)
+            self.assertNotIn("--rm", text)
+            self.assertNotIn("resource: volume", text)
+            self.assertIn("dry-run: no resources will be created", text)
+            agent = _project(d, {**GOOD, "name": "helper", "project": "helper"})
+            agent_path = agent / "config" / "project.yaml"
+            agent_meta = yaml.safe_load(agent_path.read_text())
+            agent_meta["resources"] = {"store": "none", "trigger": "manual"}
+            agent_path.write_text(yaml.safe_dump(agent_meta, sort_keys=False))
+            agent_out = io.StringIO()
+            with contextlib.redirect_stdout(agent_out):
+                self.assertEqual(run_deploy(agent, apply=False, runner=lambda argv: 0), 0)
+            agent_text = agent_out.getvalue()
+            self.assertIn("(job)", agent_text)
+            self.assertIn("--rm", agent_text)
+            self.assertNotIn("--detach", agent_text)
+            self.assertNotIn("resource: port", agent_text)
+
+    def test_always_on_apply_starts_detached_with_one_port(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d, {**GOOD, "template": "ml-pipeline"})
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "none", "trigger": "always_on", "port": 9090}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            self.assertEqual(main(["validate", str(dest)]), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=True, runner=lambda argv: calls.append(list(argv)) or 0)
+            self.assertEqual(code, 0)
+            self.assertEqual(calls[0][:2], ["docker", "build"])
+            run = calls[1]
+            self.assertEqual(run[:2], ["docker", "run"])
+            self.assertEqual(sum(1 for argv in calls if argv[:2] == ["docker", "run"]), 1)
+            self.assertEqual(run.count("--detach"), 1)
+            self.assertEqual(run.count("--publish"), 1)
+            self.assertEqual(run[run.index("--publish") + 1], "9090:9090")
+            self.assertEqual(run[run.index("--restart") + 1], "unless-stopped")
+            self.assertEqual(run.count("--health-cmd"), 1)
+            self.assertIn("127.0.0.1:9090", run[run.index("--health-cmd") + 1])
+            self.assertNotIn("8080", " ".join(run))
+            self.assertNotIn("--rm", run)
+            self.assertNotIn("resource: volume", out.getvalue())
+
+    def test_status_reports_running_and_stop_stops_that_container(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "none", "trigger": "always_on"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            seen = []
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = report_status(dest, probe=lambda name: seen.append(name) or "running")
+            self.assertEqual(code, 0)
+            self.assertEqual(seen, ["goldenpath-churn-dev"])
+            self.assertIn("container: goldenpath-churn-dev running", out.getvalue())
+            calls = []
+            stopped = io.StringIO()
+            with contextlib.redirect_stdout(stopped):
+                code = stop_project(dest, runner=lambda argv: calls.append(list(argv)) or 0)
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [["docker", "stop", "goldenpath-churn-dev"]])
+            self.assertIn("stopped: goldenpath-churn-dev", stopped.getvalue())
+            meta["resources"] = {"store": "none", "trigger": "manual"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            skipped = []
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = stop_project(dest, runner=lambda argv: skipped.append(argv) or 0)
+            self.assertEqual(code, 2)
+            self.assertEqual(skipped, [])
+            self.assertIn("always_on", err.getvalue())
+
+    def test_always_on_rejects_a_second_port_and_a_compose_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            for resources in (
+                {"trigger": "always_on", "port": True},
+                {"trigger": "always_on", "port": 0},
+                {"trigger": "always_on", "port": "8080"},
+            ):
+                meta["resources"] = resources
+                path.write_text(yaml.safe_dump(meta, sort_keys=False))
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(main(["validate", str(dest)]), 1, resources)
+                self.assertIn("port", err.getvalue())
+            meta["resources"] = {"trigger": "always_on"}
+            meta["deploy_file"] = "compose.yaml"
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(main(["validate", str(dest)]), 1)
+            self.assertIn("not both", err.getvalue())
+
+    def test_always_on_keeps_a_store_volume_and_does_not_add_one(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "directory", "trigger": "always_on"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=True, runner=lambda argv: calls.append(list(argv)) or 0)
+            self.assertEqual(code, 0)
+            self.assertEqual(calls[0], ["docker", "volume", "create", "goldenpath-churn-dev-data"])
+            run = calls[2]
+            self.assertEqual(run[:2], ["docker", "run"])
+            self.assertEqual(sum(1 for argv in calls if argv[:2] == ["docker", "run"]), 1)
+            self.assertIn("goldenpath-churn-dev-data:/data", run)
+            self.assertEqual(run.count("--publish"), 1)
+            self.assertEqual(out.getvalue().count("resource: port"), 1)
+
+    def test_postgres_always_on_publishes_one_port_on_the_app(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "postgres", "trigger": "always_on"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=True, runner=lambda argv: calls.append(list(argv)) or 0)
+            document = yaml.safe_load((dest / "deploy" / "store.yaml").read_text())
+            app = document["services"]["app"]
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [["docker", "compose", "-f", "deploy/store.yaml", "up", "-d"]])
+            self.assertEqual(out.getvalue().count("resource: port"), 1)
+            self.assertIn("resource: port 8080", out.getvalue())
+            self.assertEqual(app["ports"], ["8080:8080"])
+            self.assertEqual(app["restart"], "unless-stopped")
+            self.assertEqual(app["healthcheck"]["test"][0], "CMD")
+            self.assertNotIn("ports", document["services"]["postgres"])
+            stopped = []
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(stop_project(dest, runner=lambda argv: stopped.append(list(argv)) or 0), 0)
+            self.assertEqual(stopped, [["docker", "stop", "goldenpath-churn-dev"]])
+            self.assertFalse(any("postgres" in part for part in stopped[0]))

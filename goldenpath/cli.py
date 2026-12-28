@@ -11,7 +11,7 @@ from .doctor import doctor, entrypoint_problems
 from .compose import run_compose
 from .infra import upgrade_check, write_composition
 from .connect import connect_aws
-from .deploy import run_deploy
+from .deploy import run_deploy, stop_project
 from .defaults import default_owner
 from .policy import PolicyError, discover_policy, enforce_policy
 from .run import record_problems, report_status, run_project
@@ -274,6 +274,10 @@ def cmd_status(a):
     """Print the sidecar. Do not start the entry or write a file."""
     return report_status(a.path)
 
+def cmd_stop(a):
+    """Stop the always-on container named for this project. No other container."""
+    return stop_project(a.path)
+
 def cmd_ui(a):
     return serve(a.root, a.port)
 
@@ -398,6 +402,9 @@ def main(argv=None):
     st = sub.add_parser("status", help="print the run sidecar and whether its hash matches")
     st.add_argument("path", nargs="?", default=".")
     st.set_defaults(fn=cmd_status)
+    stop = sub.add_parser("stop", help="stop the always-on container for this project")
+    stop.add_argument("path", nargs="?", default=".")
+    stop.set_defaults(fn=cmd_stop)
     ui_parser = sub.add_parser("ui", help="open a local page for projects in this folder")
     ui_parser.add_argument("--root", default=".", help="folder to list (default: .)")
     ui_parser.add_argument("--port", type=int, default=8765)

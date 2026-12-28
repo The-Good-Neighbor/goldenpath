@@ -38,15 +38,45 @@ def _names(meta):
     container = f"goldenpath-{meta['project']}-{meta['environment']}"
     return image, container
 
+DEFAULT_PORT = 8080
+
+
+def _resources(meta):
+    resources = meta.get("resources")
+    return resources if isinstance(resources, dict) else {}
+
+
 def _store(meta):
     """The store this project declared. Absent means none."""
-    resources = meta.get("resources")
-    if not isinstance(resources, dict):
-        return "none"
-    value = resources.get("store")
+    value = _resources(meta).get("store")
     if value in (None, ""):
         return "none"
     return value
+
+
+def _trigger(meta):
+    """The trigger this project declared. Absent means manual."""
+    value = _resources(meta).get("trigger")
+    if value in (None, ""):
+        return "manual"
+    return value
+
+
+def _port(meta):
+    """The one published port. Only an always-on container has one."""
+    if _trigger(meta) != "always_on":
+        return None
+    value = _resources(meta).get("port", DEFAULT_PORT)
+    return value
+
+
+def _health_cmd(port):
+    """One check of the published port. The image supplies python."""
+    probe = (
+        "import urllib.request; "
+        f"urllib.request.urlopen('http://127.0.0.1:{port}/')"
+    )
+    return f'python -c "{probe}"'
 
 
 def volume_name(meta):
@@ -84,8 +114,14 @@ def commands(meta, project_dir):
         run.extend(["--volume", f"{volume_name(meta)}:/data"])
     if store == "sqlite":
         run.extend(["--volume", f"{sqlite_file(project_dir)}:/data/store.sqlite"])
-    if meta.get("template") == "agent":
-        run.append("--detach")
+    if _trigger(meta) == "always_on":
+        port = _port(meta)
+        run.extend([
+            "--detach",
+            "--publish", f"{port}:{port}",
+            "--restart", "unless-stopped",
+            "--health-cmd", _health_cmd(port),
+        ])
     else:
         run.append("--rm")
     run.append(image)
@@ -93,11 +129,13 @@ def commands(meta, project_dir):
 
 def format_plan(meta, project_dir):
     image, container, build, run = commands(meta, project_dir)
-    kind = "service" if meta.get("template") == "agent" else "job"
+    kind = "service" if _trigger(meta) == "always_on" else "job"
     lines = ["target: local-docker", f"resource: image {image}"]
     for key, value in tag_map(meta).items():
         lines.append(f"  tag: {key}={value}")
     lines.append(f"resource: container {container} ({kind})")
+    if _trigger(meta) == "always_on":
+        lines.append(f"resource: port {_port(meta)}")
     lines.append(f"  image: {image}")
     for key, value in tag_map(meta).items():
         lines.append(f"  tag: {key}={value}")
@@ -205,20 +243,31 @@ def postgres_document(meta):
     image, container = _names(meta)
     labels = {key.replace(":", "."): value for key, value in tag_map(meta).items()}
     volume = f"{container}-pg"
+    app = {
+        "build": ".",
+        "image": image,
+        "container_name": container,
+        "labels": labels,
+        "environment": {
+            "GOLDENPATH_STORE": "postgres",
+            "DATABASE_URL": "postgresql://postgres@postgres:5432/postgres",
+        },
+        "depends_on": ["postgres"],
+    }
+    if _trigger(meta) == "always_on":
+        port = _port(meta)
+        app["ports"] = [f"{port}:{port}"]
+        app["restart"] = "unless-stopped"
+        app["healthcheck"] = {
+            "test": ["CMD", "python", "-c", (
+                "import urllib.request; "
+                f"urllib.request.urlopen('http://127.0.0.1:{port}/')"
+            )],
+        }
     return {
         "name": container,
         "services": {
-            "app": {
-                "build": ".",
-                "image": image,
-                "container_name": container,
-                "labels": labels,
-                "environment": {
-                    "GOLDENPATH_STORE": "postgres",
-                    "DATABASE_URL": "postgresql://postgres@postgres:5432/postgres",
-                },
-                "depends_on": ["postgres"],
-            },
+            "app": app,
             "postgres": {
                 "image": "postgres:16",
                 "container_name": f"{container}-postgres",
@@ -237,6 +286,8 @@ def _deploy_postgres(root, meta, apply, runner):
     argv = ["docker", "compose", "-f", STORE_COMPOSE, "up", "-d"]
     print(f"compose file: {STORE_COMPOSE}")
     print(f"resource: container {container} (app)")
+    if _trigger(meta) == "always_on":
+        print(f"resource: port {_port(meta)}")
     print(f"resource: container {container}-postgres (postgres)")
     print("command: " + shlex.join(argv))
     if not apply:
@@ -255,6 +306,38 @@ def _deploy_postgres(root, meta, apply, runner):
         print(f"error: command failed ({code}): {shlex.join(argv)}", file=sys.stderr)
         return code or 1
     print(f"applied: {TARGET}")
+    return 0
+
+
+def stop_project(path, runner=None):
+    """Stop the always-on container this project names. No other container."""
+    _root, yaml_path = _locate(path)
+    if not yaml_path.is_file():
+        print(f"error: {yaml_path} not found", file=sys.stderr)
+        return 2
+    try:
+        meta = yaml.safe_load(yaml_path.read_text()) or {}
+    except yaml.YAMLError as exc:
+        print(f"error: {yaml_path} is not valid YAML: {exc}", file=sys.stderr)
+        return 2
+    errors = validate_metadata(meta, templates=_allowed_templates())
+    if errors:
+        print("error: invalid metadata:", file=sys.stderr)
+        for item in errors:
+            print(f"  - {item}", file=sys.stderr)
+        return 2
+    if _trigger(meta) != "always_on":
+        print("error: stop applies to trigger always_on", file=sys.stderr)
+        return 2
+    _, container = _names(meta)
+    argv = ["docker", "stop", container]
+    print("command: " + shlex.join(argv))
+    run = runner or _docker
+    code = run(argv)
+    if code != 0:
+        print(f"error: command failed ({code}): {shlex.join(argv)}", file=sys.stderr)
+        return code or 1
+    print(f"stopped: {container}")
     return 0
 
 

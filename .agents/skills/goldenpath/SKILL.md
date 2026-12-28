@@ -73,6 +73,8 @@ goldenpath doctor <project>               # report drift; change nothing
 goldenpath doctor <project> --fix         # rewrite derived files only
 goldenpath check <project>                # validate, then doctor; no rewrite
 goldenpath status <project>               # sidecar and hash; does not run
+                                          # always_on also prints the container state
+goldenpath stop <project>                 # docker stop of that container only
 goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
                                           # deploy_file: compose up -d
@@ -113,7 +115,8 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `report` | one note per path. The first line is the path you passed. Then `policy: none` or `policy: ok`, or the rule error. `template_version` and `template_stamp` only when the yaml has those keys. Writes nothing. | 1: metadata invalid or a policy rule failed. Other paths are still printed. 2: a path is missing or not YAML. Other paths are still printed. |
 | `doctor` | derived files match | 1: drift, printed as `file / expected / found`. 2: yaml missing, not YAML, or metadata invalid. |
 | `check` | validate and doctor passed, and the entrypoint is not the old captured-command file | the validate code, otherwise the doctor code. Also 1 when `entry`, `entry_file`, or `stdout_record` is set and `main.py` still logs `accuracy=1.0`, captures a command without writing it back, or rewrites a `python3` filename while the command names a path. A bare `python3` does not trip that last check. Also 1 when both `records/stdout.txt` and `records/status.txt` exist and the hash mismatches, or the sidecar's owner, project, cost center, or environment differs from `config/project.yaml`. A missing record does not fail. Never rewrites. Never runs the entry. |
-| `status` | project name, the sidecar, and `hash: matches`. A missing sidecar is said. | 1: the hash does not match the stdout file. 2: yaml missing or not YAML. Does not run the entry or write a file. |
+| `status` | project name, the sidecar, and `hash: matches`. A missing sidecar is said. `trigger: always_on` also prints `container: <name> running` or another state. That line does not change the exit code. | 1: the hash does not match the stdout file. 2: yaml missing or not YAML. Does not run the entry or write a file. |
+| `stop` | `docker stop` of the always-on container named for this project, and no other container. | 2: the trigger is not `always_on`, or the metadata is invalid. Docker's own code if the stop fails. |
 | `compose` | pins, inputs, and profiles ok. Writes nothing. | 1: the composition is invalid. 2: the file is missing or not YAML. Nothing is written. |
 | `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
 | `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
@@ -140,8 +143,16 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 `resources.store: none`, `resources.trigger: manual`, and
 `template_stamp`, a sha256 of the template source files it copied.
 An older file without `resources` is still valid. `store` may be `none`,
-`directory`, `sqlite`, or `postgres`. Any other store or trigger is
-rejected. `run` does not read the block. A local `deploy` of `directory`
+`directory`, `sqlite`, or `postgres`. `trigger` may be `manual` or
+`always_on`. Any other store or trigger is rejected. `run` does not
+read the block. `manual`, and an omitted trigger, is a `--rm` job. The
+template name does not decide that. `always_on` prints one
+`resource: port` line. The port is `8080` unless `resources.port` is
+set, and `port` is rejected on any other trigger. `--apply` starts that
+one container with `--detach`, one `--publish`, `--restart unless-stopped`,
+and one `--health-cmd`. `status` prints whether that container is
+running. `stop` runs `docker stop` on that container only. `always_on`
+cannot be combined with `deploy_file`. A local `deploy` of `directory`
 prints one named volume and `resource: file /data`. `sqlite` prints
 `resource: file /data/store.sqlite`. `--apply` creates that volume and
 mounts it on the one container. For sqlite it also writes an empty
@@ -150,7 +161,7 @@ server. `postgres` prints `compose file: deploy/store.yaml`, the app
 container, and one postgres container, then
 `docker compose -f deploy/store.yaml up -d`. `--apply` writes that file
 and starts it. The file has exactly two services. The postgres image is
-`postgres:16`, auth is trust, there is no host port and no password, and
+`postgres:16`, auth is trust, the postgres container has no host port and no password, and
 goldenpath does not run `psql`. `postgres` cannot be combined with
 `deploy_file`. `deploy --target aws` with this store still starts that
 local file and does not create a hosted database.
@@ -162,7 +173,7 @@ prints it only when the key is already there. Nothing uploads it.
 Add any other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
-`entry`, `entry_cwd`, `entry_file`, `deploy_file`, and `resources` are optional and are checked when present. `resources` may set `store` to `none`, `directory`, `sqlite`, or `postgres`, and `trigger: manual`. Other values are rejected. `postgres` cannot be set with `deploy_file`. Absent, `deploy` is unchanged. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
+`entry`, `entry_cwd`, `entry_file`, `deploy_file`, and `resources` are optional and are checked when present. `resources` may set `store` to `none`, `directory`, `sqlite`, or `postgres`, and `trigger` to `manual` or `always_on`. `port` is an integer from 1 to 65535 and is set only when the trigger is `always_on`. Other values are rejected. `postgres` and `always_on` cannot be set with `deploy_file`. Absent, `deploy` is unchanged. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
 job cannot also need `cuda`. On `run`, `device_class: cpu` prints
 `device_class: cpu`, `gpu_used: false`, and `This cpu job runs on this
 machine.`, including when no target is named. A CPU job is not described as
@@ -216,8 +227,10 @@ is set.
 
 Local deploy puts every tag from that map on **both** `docker build` and
 `docker run`. Image: `goldenpath-<project>:<environment>`. Container:
-`goldenpath-<project>-<environment>`. An `agent` template is a detached
-service. `ml-pipeline` and `data-pipeline` are `--rm` jobs. When
+`goldenpath-<project>-<environment>`. `trigger: always_on` is a detached
+service with one published port, `--restart unless-stopped`, and one
+health check. Every other trigger is a `--rm` job. The template name
+does not decide that. When
 `deploy_file` is set, `--apply` does not add these labels. The compose file
 owns the services. When `store` is `postgres`, the written compose file
 puts those labels on both the app service and the postgres service.
@@ -288,7 +301,9 @@ Match the stderr line, then do that one thing.
   the hash mismatches or the four identity fields differ from
   `config/project.yaml`. A missing record does not fail `check`.
   `goldenpath status` prints the name, the sidecar, and whether the hash
-  matches. It does not run or write. `doctor` does not edit `main.py`.
+  matches. When `trigger` is `always_on` it also prints whether that
+  container is running. It does not run or write. `goldenpath stop`
+  runs `docker stop` on that container only. `doctor` does not edit `main.py`.
   Pass `--record` or set `stdout_record: true`. Neither imports MLflow. A
   fit plan printed before the entrypoint is not part of that file. A
   non-zero exit does not write or replace `records/stdout.txt` and prints

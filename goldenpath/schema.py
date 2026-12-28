@@ -52,8 +52,13 @@ def validate_metadata(meta, templates=None):
     return errors
 
 STORES = ("none", "directory", "sqlite", "postgres")
-TRIGGERS = ("manual",)
+TRIGGERS = ("manual", "always_on")
 DEVICES = ("cpu", "cuda", "model_endpoint")
+
+
+def _valid_port(value):
+    """A host port. True is an int in Python, and it is not a port."""
+    return type(value) is int and 1 <= value <= 65535
 
 
 def _check_resources(meta, errors):
@@ -64,15 +69,23 @@ def _check_resources(meta, errors):
     if not isinstance(resources, dict):
         errors.append("resources must be a mapping")
         return
-    unknown = sorted(key for key in resources if key not in ("store", "trigger"))
+    unknown = sorted(key for key in resources if key not in ("store", "trigger", "port"))
     if unknown:
-        errors.append("resources keys must be store and trigger")
+        errors.append("resources keys must be store, trigger, and port")
     if "store" in resources and resources.get("store") not in STORES:
         errors.append("resources.store must be none, directory, sqlite, or postgres")
     if "trigger" in resources and resources.get("trigger") not in TRIGGERS:
-        errors.append("resources.trigger must be manual")
+        errors.append("resources.trigger must be manual or always_on")
+    trigger = resources.get("trigger")
+    if "port" in resources:
+        if trigger != "always_on":
+            errors.append("resources.port is set only when trigger is always_on")
+        elif not _valid_port(resources.get("port")):
+            errors.append("resources.port must be an integer from 1 to 65535")
     if resources.get("store") == "postgres" and "deploy_file" in meta:
         errors.append("set deploy_file or resources.store postgres, not both")
+    if trigger == "always_on" and "deploy_file" in meta:
+        errors.append("set deploy_file or resources.trigger always_on, not both")
 
 
 NEEDS = ("cuda", "model_endpoint")

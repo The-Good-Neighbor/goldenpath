@@ -38,8 +38,9 @@ class TestDeploy(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(main(["deploy", str(dest), "--target", "local-docker"]), 0)
-            self.assertIn("(service)", out.getvalue())
-            self.assertIn("--detach", out.getvalue())
+            self.assertIn("(job)", out.getvalue())
+            self.assertIn("--rm", out.getvalue())
+            self.assertNotIn("--detach", out.getvalue())
 
     def test_apply_puts_every_tag_on_every_create(self):
         with tempfile.TemporaryDirectory() as d:

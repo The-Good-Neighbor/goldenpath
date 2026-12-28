@@ -42,9 +42,16 @@ server. `store: postgres` prints `compose file: deploy/store.yaml`, the
 app container, one postgres container, and
 `docker compose -f deploy/store.yaml up -d`. `--apply` writes that file
 and starts those two services. The image is `postgres:16`, auth is trust,
-and nothing publishes a host port or stores a password. It does not run
-`psql` or a migration. It cannot be combined with `deploy_file`.
+and the postgres container publishes no host port and stores no password.
+It does not run `psql` or a migration. It cannot be combined with `deploy_file`.
 `deploy --target aws` with this store still starts that local file.
+`trigger: manual`, and an omitted trigger, removes the container when the
+process exits. The template name does not decide that. `trigger: always_on`
+prints one `resource: port` line, `8080` unless `port` is set. `--apply`
+starts that one container detached, with `--publish`, `--restart unless-stopped`,
+and one health check. `status` prints whether that container is running.
+`stop` runs `docker stop` on that container only. `always_on` cannot be
+combined with `deploy_file`. A schedule unit is not in this version.
 `run` does not read the block.
 That hash is not a hash of files edited later, and it is not uploaded.
 A paid control plane is a design note in `SPEC.md`, not a command.
@@ -132,7 +139,8 @@ Those status lines go to stderr and are not stored in the stdout file.
 The sidecar stores the verdict. Every printed line
 is kept. Generated projects ignore `records/`.
 `goldenpath status` prints the project name, that sidecar, and whether
-the hash matches. It does not run the entrypoint or write a file. A
+the hash matches. When `trigger` is `always_on` it also prints whether
+that container is running. It does not run the entrypoint or write a file. A
 missing sidecar is said and the command exits 0. A hash mismatch is
 shown and the command exits 1. When both `records/stdout.txt` and the
 sidecar exist, `check` exits 1 if the hash does not match or the
@@ -230,6 +238,7 @@ goldenpath doctor churn-model              # Dockerfile, CI env, README vs proje
 goldenpath doctor churn-model --fix        # rewrite those files; never edits project.yaml
 goldenpath check churn-model               # validate + doctor; non-zero if either fails
 goldenpath status churn-model              # sidecar and hash; does not run
+goldenpath stop churn-model                # stop the always-on container only
 goldenpath deploy churn-model               # local Docker dry-run; add --apply to run it
 goldenpath connect aws                     # optional; saves a profile or env reference
 goldenpath deploy churn-model --target aws # optional dry-run; add --apply to create
