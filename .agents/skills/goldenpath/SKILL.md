@@ -17,8 +17,9 @@ hosted platform. AWS is the one cloud deploy (`connect aws`, then
 a PyPI package, a hosted control plane, or a `terraform apply`.
 
 Three jobs, and they do not call each other. The project is `init`, `check`,
-`run`, and `status`. Containers are `deploy`: one image, or the Compose file
-named by `deploy_file`, or one App Runner service. Terraform is only
+`run`, and `status`. Containers are `deploy`: one image, the Compose file
+named by `deploy_file`, `deploy/store.yaml` when `resources.store` is
+`postgres`, or one App Runner service. Terraform is only
 `compose` and `upgrade --check`. `compose` checks pins in `goldenpath.yaml`.
 `compose --write` writes `infra/main.tf` with a `goldenpath://modules/<name>`
 source and `local.tags`, then prints `applied: no`. That source is not a
@@ -44,7 +45,7 @@ The README section of the same name is the map. This version can:
 - Save that stdout to `records/stdout.txt` and diff it (`--record` or `stdout_record: true`). Status lines go to stderr. A zero exit with no stdout fails. A non-zero exit does not replace that file. Stderr is saved to `records/stderr.txt` and is not diffed. `records/status.txt` stores the verdict, exit code, time, stdout hash, and the four identity fields. A failure keeps the baseline fields. Every printed line is kept. `status` prints that sidecar and whether the hash matches. It does not run. `check` exits 1 only when both record files exist and the hash or the four identity fields disagree.
 - Print a fit plan and still run locally (`run --target`, `compute_target`, `doctor --target`). It does not copy. `device_class: cpu` prints `gpu_used: false`, and that line is not stored.
 - Serve a loopback page (`ui`). Deploy from the page is a dry-run.
-- Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. Optional `deploy_file` is a relative path to a Docker Compose file. That dry-run prints the compose command and does not run it. `--apply` runs `docker compose -f <file> up -d` in the project. `connect aws` stores a profile name, not a key.
+- Plan local Docker or one AWS App Runner service. Nothing is created until `--apply`. Optional `deploy_file` is a relative path to a Docker Compose file. That dry-run prints the compose command and does not run it. `--apply` runs `docker compose -f <file> up -d` in the project. `resources.store: postgres` is the same shape for a file goldenpath writes: the dry-run names `deploy/store.yaml` and two containers, and `--apply` writes the file and runs `docker compose -f deploy/store.yaml up -d`. `connect aws` stores a profile name, not a key.
 - Check Terraform module pins (`compose`) and report bumps (`upgrade --check`). `--write` writes `infra/main.tf` and prints `applied: no`. It does not run Terraform.
 
 It does not create a virtualenv, install the project's dependencies, rewrite an existing `main.py`, SSH to a homelab machine, sync a data file, schedule a run, or filter printed lines. GCP, Azure, PyPI, and a hosted control plane are not in this version.
@@ -75,6 +76,7 @@ goldenpath status <project>               # sidecar and hash; does not run
 goldenpath deploy <project>               # local-docker dry-run
 goldenpath deploy <project> --apply       # docker build, then docker run
                                           # deploy_file: compose up -d
+                                          # store postgres: write deploy/store.yaml, then compose up -d
 goldenpath connect aws                    # save a profile or env reference
 goldenpath deploy <project> --target aws  # App Runner dry-run; --apply creates it
 goldenpath compose [goldenpath.yaml]      # check pins; writes nothing
@@ -116,7 +118,7 @@ writes a thin root and does not apply. `upgrade --check` only reports bumps.
 | `compose --write` | `infra/main.tf` and, with a ci module, a workflow. `applied: no`. | 1 or 2, as `compose`. An invalid file is not written. Nothing is applied. |
 | `upgrade --check` | pins match the modules. `no bumps`. | 1: a module version differs. Nothing is written. 2: the file is missing, not YAML, or `--check` was omitted. |
 | `connect aws` | reference saved, one `Next:` line | 2: identity failed, the aws CLI is missing, or the home file is invalid. Nothing is written. |
-| `deploy` | dry-run plan, or the target was created. With `deploy_file`, the dry-run names that file and the `docker compose` command and does not run Docker. `--apply` runs `docker compose -f <file> up -d`. | 2: bad metadata, unknown target, no Dockerfile, or a bad or missing `deploy_file`. Docker's own code, or the aws CLI's, if `--apply` fails. Also 2 when aws is not connected and `deploy_file` is absent. |
+| `deploy` | dry-run plan, or the target was created. With `deploy_file`, the dry-run names that file and the `docker compose` command and does not run Docker. `--apply` runs `docker compose -f <file> up -d`. With `store: postgres`, the dry-run names `deploy/store.yaml` and two containers and writes nothing. `--apply` writes that file and runs `docker compose -f deploy/store.yaml up -d`. | 2: bad metadata, unknown target, no Dockerfile, a bad or missing `deploy_file`, or `deploy/store.yaml` could not be written. Docker's own code, or the aws CLI's, if `--apply` fails. Also 2 when aws is not connected, `deploy_file` is absent, and `store` is not `postgres`. |
 | `targets` | fleet printed | 2: the targets file is missing or invalid. |
 | `targets discover` | this machine merged into `targets.yaml` | 2: the destination is not a valid registry. The file is left as it was. |
 | `targets onboard` | table printed. `--yes` merges rows, including unverified ones. | 2: `--yes` and the destination is not a valid registry. The file is left as it was. |
@@ -138,12 +140,20 @@ Required keys: `name`, `owner`, `project`, `cost_center`, `environment`,
 `resources.store: none`, `resources.trigger: manual`, and
 `template_stamp`, a sha256 of the template source files it copied.
 An older file without `resources` is still valid. `store` may be `none`,
-`directory`, or `sqlite`. Any other store or trigger is rejected. `run`
-does not read the block. A local `deploy` of `directory` prints one named
-volume and `resource: file /data`. `sqlite` prints `resource: file
-/data/store.sqlite`. `--apply` creates that volume and mounts it on the
-one container. For sqlite it also writes an empty `data/store.sqlite`.
-It does not add a container or start a database server.
+`directory`, `sqlite`, or `postgres`. Any other store or trigger is
+rejected. `run` does not read the block. A local `deploy` of `directory`
+prints one named volume and `resource: file /data`. `sqlite` prints
+`resource: file /data/store.sqlite`. `--apply` creates that volume and
+mounts it on the one container. For sqlite it also writes an empty
+`data/store.sqlite`. Those two do not add a container or start a database
+server. `postgres` prints `compose file: deploy/store.yaml`, the app
+container, and one postgres container, then
+`docker compose -f deploy/store.yaml up -d`. `--apply` writes that file
+and starts it. The file has exactly two services. The postgres image is
+`postgres:16`, auth is trust, there is no host port and no password, and
+goldenpath does not run `psql`. `postgres` cannot be combined with
+`deploy_file`. `deploy --target aws` with this store still starts that
+local file and does not create a hosted database.
 `config/project.yaml` is not part of that hash. The owner and the project
 name do not change it. A later edit of the generated project does not
 change the stored value. When the key is present it must be 64 lowercase
@@ -152,7 +162,7 @@ prints it only when the key is already there. Nothing uploads it.
 Add any other key by editing `config/project.yaml` afterward. `validate` leaves
 unknown keys in place. `compute_target`, `needs` (`cuda` or
 `model_endpoint`), `device_class`, `weights_gb`, `data`, `stdout_record`,
-`entry`, `entry_cwd`, `entry_file`, `deploy_file`, and `resources` are optional and are checked when present. `resources` may set `store` to `none`, `directory`, or `sqlite`, and `trigger: manual`. Other values are rejected. Absent, `deploy` is unchanged. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
+`entry`, `entry_cwd`, `entry_file`, `deploy_file`, and `resources` are optional and are checked when present. `resources` may set `store` to `none`, `directory`, `sqlite`, or `postgres`, and `trigger: manual`. Other values are rejected. `postgres` cannot be set with `deploy_file`. Absent, `deploy` is unchanged. `deploy_file` is a relative path inside the project, with no `..`. It points at a Docker Compose file. The services stay in that file. A dry-run prints the file and `docker compose -f <file> up -d` and does not run Docker. `--apply` runs that command in the project. Absent, deploy is unchanged. A `cpu`
 job cannot also need `cuda`. On `run`, `device_class: cpu` prints
 `device_class: cpu`, `gpu_used: false`, and `This cpu job runs on this
 machine.`, including when no target is named. A CPU job is not described as
@@ -209,7 +219,8 @@ Local deploy puts every tag from that map on **both** `docker build` and
 `goldenpath-<project>-<environment>`. An `agent` template is a detached
 service. `ml-pipeline` and `data-pipeline` are `--rm` jobs. When
 `deploy_file` is set, `--apply` does not add these labels. The compose file
-owns the services.
+owns the services. When `store` is `postgres`, the written compose file
+puts those labels on both the app service and the postgres service.
 
 `deploy --target aws` puts those same tags on the image build and on one
 App Runner service. The default `deploy` is still local Docker. The page's
@@ -369,7 +380,8 @@ Match the stderr line, then do that one thing.
   a URL and `estimated monthly cost`. Re-run with `--target aws --apply`
   only after `connect aws`. `gcp` and `azure` are not targets. A compose
   file is started on this machine even when `--target aws` is passed.
-  `compose` still checks pins. Stop the stack with
+  That includes the file written for `store: postgres`. It does not create
+  a hosted database. `compose` still checks pins. Stop the stack with
   `docker compose -f <file> down` from the project.
 - **`error: aws is not connected`.** Run `goldenpath connect aws`. Use an
   AWS CLI profile (`--profile NAME` after `aws sso login`) or export

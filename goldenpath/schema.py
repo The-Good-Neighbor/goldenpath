@@ -51,7 +51,7 @@ def validate_metadata(meta, templates=None):
     _check_resources(meta, errors)
     return errors
 
-STORES = ("none", "directory", "sqlite")
+STORES = ("none", "directory", "sqlite", "postgres")
 TRIGGERS = ("manual",)
 DEVICES = ("cpu", "cuda", "model_endpoint")
 
@@ -68,9 +68,11 @@ def _check_resources(meta, errors):
     if unknown:
         errors.append("resources keys must be store and trigger")
     if "store" in resources and resources.get("store") not in STORES:
-        errors.append("resources.store must be none, directory, or sqlite")
+        errors.append("resources.store must be none, directory, sqlite, or postgres")
     if "trigger" in resources and resources.get("trigger") not in TRIGGERS:
         errors.append("resources.trigger must be manual")
+    if resources.get("store") == "postgres" and "deploy_file" in meta:
+        errors.append("set deploy_file or resources.store postgres, not both")
 
 
 NEEDS = ("cuda", "model_endpoint")

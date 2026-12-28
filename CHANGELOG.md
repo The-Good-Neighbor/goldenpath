@@ -4,6 +4,13 @@
 
 First public cut. Not published to PyPI.
 
+- `resources.store: postgres` makes a local `deploy` print
+  `compose file: deploy/store.yaml`, the app container, and one postgres
+  container. `--apply` writes that file and runs
+  `docker compose -f deploy/store.yaml up -d`. The file has those two
+  services. The image is `postgres:16`, auth is trust, and no host port
+  or password is written. It does not run `psql`. It cannot be combined
+  with `deploy_file`. `run` does not read the block.
 - `resources.store: sqlite` uses the same named volume and prints
   `resource: file /data/store.sqlite`. `--apply` writes an empty
   `data/store.sqlite` and mounts it on the one container. It does not
@@ -13,8 +20,10 @@ First public cut. Not published to PyPI.
   it on the one container. It does not add a container and it does not
   start a database. `run` does not read the block.
 - `init` writes `resources.store: none` and `resources.trigger: manual`.
-  A project that omits `resources` is still valid. Any other store or
-  trigger is rejected. `store: none` does not change `deploy` or `run`.
+  A project that omits `resources` is still valid. A store other than
+  `none`, `directory`, `sqlite`, or `postgres` is rejected, and any
+  trigger other than `manual` is rejected. `store: none` does not change
+  `deploy` or `run`.
 - `train` includes `tracking.log_fit(intercept, slope, residual)`. The
   caller installs MLflow. `goldenpath run` does not call the hook, and the
   package does not depend on MLflow.

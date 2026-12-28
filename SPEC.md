@@ -63,7 +63,7 @@ Single source of truth: `config/project.yaml` in each generated project.
 | `environment` | yes | one of `sandbox dev test staging prod` |
 | `template` | yes | one of `ml-pipeline agent data-pipeline eval compare train` |
 | `description` | no | free text |
-| `resources` | no | mapping. `init` writes `store: none` and `trigger: manual`. An omitted mapping is valid. `store` may be `directory` or `sqlite`. A local `deploy` then prints `resource: volume goldenpath-<project>-<environment>-data` and `resource: file /data`, or `resource: file /data/store.sqlite` for sqlite. `--apply` creates that volume and mounts it on the one container. For sqlite it also writes an empty `data/store.sqlite` and mounts that file at `/data/store.sqlite`. It does not add a container and it does not start a database server. `run` does not read the block. |
+| `resources` | no | mapping. `init` writes `store: none` and `trigger: manual`. An omitted mapping is valid. `store` may be `directory`, `sqlite`, or `postgres`. `directory` and `sqlite` print `resource: volume goldenpath-<project>-<environment>-data` and mount it on the one container. `directory` prints `resource: file /data`. `sqlite` prints `resource: file /data/store.sqlite`, and `--apply` writes an empty `data/store.sqlite`. Those two do not add a container and do not start a database server. `postgres` prints `compose file: deploy/store.yaml`, `resource: container goldenpath-<project>-<environment> (app)`, `resource: container goldenpath-<project>-<environment>-postgres (postgres)`, and `docker compose -f deploy/store.yaml up -d`. `--apply` writes that file and starts it. The file has exactly two services. The postgres image is `postgres:16`, auth is trust, there is no host port and no password, and goldenpath does not run `psql` or a migration. `postgres` cannot be combined with `deploy_file`. `deploy --target aws` with this store still starts that local file and does not create a hosted database. `run` does not read the block. |
 | `team` | no (planned) | slug; reserved for control-plane grouping |
 
 Validation rejects blanks and invalid values at scaffold time — the whole
@@ -126,6 +126,9 @@ goldenpath deploy [path] [--target local-docker|aws] [--apply]
                            # deploy_file points at a Docker Compose file.
                            # That dry-run prints the compose command and does not run it.
                            # --apply runs docker compose -f <file> up -d.
+                           # store postgres writes deploy/store.yaml on --apply
+                           # and runs docker compose -f deploy/store.yaml up -d.
+                           # That file is the app plus one postgres container.
                            # aws plans one App Runner service, a URL, and a monthly estimate.
 goldenpath targets [--file path]       # list the registry; default is examples/targets.yaml
 goldenpath targets discover [--file path]

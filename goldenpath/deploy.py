@@ -182,6 +182,11 @@ def run_deploy(path, target=TARGET, apply=False, runner=None, cloud=None):
         print(f"error: target {target!r} is not available; this version deploys local-docker and aws",
               file=sys.stderr)
         return 2
+    if _store(meta) == "postgres":
+        if not (root / "Dockerfile").is_file():
+            print(f"error: {root / 'Dockerfile'} not found", file=sys.stderr)
+            return 2
+        return _deploy_postgres(root, meta, apply, runner)
     if "deploy_file" in meta:
         return _deploy_compose(root, meta, apply, runner)
     if not (root / "Dockerfile").is_file():
@@ -190,6 +195,67 @@ def run_deploy(path, target=TARGET, apply=False, runner=None, cloud=None):
     if target == "aws":
         return _deploy_aws(root, meta, apply, runner, cloud)
     return _deploy_local(root, meta, apply, runner)
+
+
+STORE_COMPOSE = "deploy/store.yaml"
+
+
+def postgres_document(meta):
+    """Two services. The app and one Postgres container. No migrations."""
+    image, container = _names(meta)
+    labels = {key.replace(":", "."): value for key, value in tag_map(meta).items()}
+    volume = f"{container}-pg"
+    return {
+        "name": container,
+        "services": {
+            "app": {
+                "build": ".",
+                "image": image,
+                "container_name": container,
+                "labels": labels,
+                "environment": {
+                    "GOLDENPATH_STORE": "postgres",
+                    "DATABASE_URL": "postgresql://postgres@postgres:5432/postgres",
+                },
+                "depends_on": ["postgres"],
+            },
+            "postgres": {
+                "image": "postgres:16",
+                "container_name": f"{container}-postgres",
+                "labels": labels,
+                "environment": {"POSTGRES_HOST_AUTH_METHOD": "trust"},
+                "volumes": [f"{volume}:/var/lib/postgresql/data"],
+            },
+        },
+        "volumes": {volume: {}},
+    }
+
+
+def _deploy_postgres(root, meta, apply, runner):
+    """Write a compose file and start it. Dry-run writes nothing."""
+    _, container = _names(meta)
+    argv = ["docker", "compose", "-f", STORE_COMPOSE, "up", "-d"]
+    print(f"compose file: {STORE_COMPOSE}")
+    print(f"resource: container {container} (app)")
+    print(f"resource: container {container}-postgres (postgres)")
+    print("command: " + shlex.join(argv))
+    if not apply:
+        print("dry-run: no resources will be created")
+        return 0
+    path = root / STORE_COMPOSE
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(postgres_document(meta), sort_keys=False))
+    except OSError as exc:
+        print(f"error: could not write {STORE_COMPOSE}: {exc}", file=sys.stderr)
+        return 2
+    run = runner or (lambda cmd: subprocess.run(cmd, cwd=root).returncode)
+    code = run(argv)
+    if code != 0:
+        print(f"error: command failed ({code}): {shlex.join(argv)}", file=sys.stderr)
+        return code or 1
+    print(f"applied: {TARGET}")
+    return 0
 
 
 def _deploy_compose(root, meta, apply, runner):

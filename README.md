@@ -17,8 +17,10 @@ Three jobs, and they do not call each other:
 1. **The project.** `init`, `check`, `run`, and `status`. Metadata lives in
    `config/project.yaml`. A run stays on this machine.
 2. **Containers.** `deploy` builds one image, or starts the Docker Compose
-   file named by `deploy_file`. `deploy --target aws` is one App Runner
-   service. Nothing is created unless `--apply` is passed.
+   file named by `deploy_file`. `resources.store: postgres` writes
+   `deploy/store.yaml` on `--apply` and starts the app plus one Postgres
+   container on this machine. `deploy --target aws` is one App Runner
+   service when that store is not set. Nothing is created unless `--apply` is passed.
 3. **Terraform pins.** `compose` checks `goldenpath.yaml`. `compose --write`
    writes `infra/main.tf` that references pinned modules and prints
    `applied: no`. `upgrade --check` reports a newer pin and edits nothing.
@@ -35,8 +37,15 @@ A project that omits `resources` is still valid. `store: directory` makes
 a local `deploy` print one named volume and the file `/data`.
 `store: sqlite` uses that same volume and the file `/data/store.sqlite`.
 `--apply` creates the volume, mounts it on the one container, and for
-sqlite writes an empty `data/store.sqlite`. It does not start a database
-server. `run` does not read the block.
+sqlite writes an empty `data/store.sqlite`. Neither starts a database
+server. `store: postgres` prints `compose file: deploy/store.yaml`, the
+app container, one postgres container, and
+`docker compose -f deploy/store.yaml up -d`. `--apply` writes that file
+and starts those two services. The image is `postgres:16`, auth is trust,
+and nothing publishes a host port or stores a password. It does not run
+`psql` or a migration. It cannot be combined with `deploy_file`.
+`deploy --target aws` with this store still starts that local file.
+`run` does not read the block.
 That hash is not a hash of files edited later, and it is not uploaded.
 A paid control plane is a design note in `SPEC.md`, not a command.
 The same facts, one page each, are in [docs/index.md](docs/index.md).
@@ -155,7 +164,9 @@ Docker. `--apply` builds and starts the container. Set `deploy_file` in
 project. A dry-run then prints that file and the `docker compose` command
 and does not run it. `--apply` runs `docker compose -f <file> up -d` in the
 project. Without the key,
-deploy stays one image and one container. `connect aws` saves a
+deploy stays one image and one container, unless `resources.store` is
+`postgres`. That store writes `deploy/store.yaml` on `--apply` and starts
+the app plus one Postgres container. `connect aws` saves a
 profile name or the word `env`. It does not copy a key. `deploy --target aws`
 plans one App Runner service, a URL, and a monthly estimate. `--apply`
 creates it. GCP and Azure are not targets.

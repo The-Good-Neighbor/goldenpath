@@ -9,3 +9,4 @@ records/
 config/entry.local
 # Local store. Remove this line to commit it.
 data/
+deploy/store.yaml

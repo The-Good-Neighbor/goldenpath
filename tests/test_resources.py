@@ -49,7 +49,7 @@ class TestResources(unittest.TestCase):
     def test_other_values_are_rejected(self):
         cases = (
             "none",
-            {"store": "postgres"},
+            {"store": "bucket"},
             {"trigger": "always_on"},
             {"store": "none", "trigger": "manual", "port": 8080},
         )
@@ -178,3 +178,54 @@ class TestResources(unittest.TestCase):
             self.assertTrue(database.is_file())
             self.assertTrue(database.read_bytes().startswith(b"SQLite format 3"))
             self.assertNotIn("postgres", out.getvalue())
+
+    def test_postgres_dry_run_names_two_containers_and_writes_nothing(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "postgres", "trigger": "manual"}
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            self.assertEqual(main(["validate", str(dest)]), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=False, runner=lambda argv: calls.append(argv) or 0)
+            text = out.getvalue()
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [])
+            self.assertIn("compose file: deploy/store.yaml", text)
+            self.assertIn("resource: container goldenpath-churn-dev (app)", text)
+            self.assertIn("resource: container goldenpath-churn-dev-postgres (postgres)", text)
+            self.assertIn("command: docker compose -f deploy/store.yaml up -d", text)
+            self.assertEqual(text.count("resource: container"), 2)
+            self.assertIn("dry-run: no resources will be created", text)
+            self.assertFalse((dest / "deploy" / "store.yaml").exists())
+            self.assertNotIn("psql", text)
+
+    def test_postgres_apply_writes_two_services_and_starts_that_file(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            dest = _project(d)
+            path = dest / "config" / "project.yaml"
+            meta = yaml.safe_load(path.read_text())
+            meta["resources"] = {"store": "postgres", "trigger": "manual"}
+            meta["deploy_file"] = "compose.yaml"
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(main(["validate", str(dest)]), 1)
+            self.assertIn("not both", err.getvalue())
+            meta.pop("deploy_file")
+            path.write_text(yaml.safe_dump(meta, sort_keys=False))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = run_deploy(dest, apply=True, runner=lambda argv: calls.append(list(argv)) or 0)
+            document = yaml.safe_load((dest / "deploy" / "store.yaml").read_text())
+            self.assertEqual(code, 0)
+            self.assertEqual(calls, [["docker", "compose", "-f", "deploy/store.yaml", "up", "-d"]])
+            self.assertEqual(set(document["services"]), {"app", "postgres"})
+            self.assertEqual(document["services"]["postgres"]["image"], "postgres:16")
+            self.assertNotIn("ports", document["services"]["postgres"])
+            self.assertNotIn("psql", (dest / "deploy" / "store.yaml").read_text())
+            self.assertIn("applied: local-docker", out.getvalue())
