@@ -1,5 +1,5 @@
 name: train
-description: Print the shipped dataset id and the local device class. Does not fit a model.
+description: Fit the shipped rows and write the line. Does not call a remote model.
 variables:
   name: {}
   owner: {}

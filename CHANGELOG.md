@@ -4,9 +4,11 @@
 
 First public cut. Not published to PyPI.
 
-- `init --template train` writes `fixtures/sample-v1.yaml`. `goldenpath run`
-  prints `dataset_id` and `device_class`. When `device_class` is omitted the
-  line is `cpu`. It does not look at a GPU and it does not fit a model.
+- `init --template train` fits the rows in `fixtures/sample-v1.yaml` and
+  writes `artifacts/fit.txt` with the intercept and slope. `goldenpath run`
+  prints `dataset_id`, `device_class`, `metric`, and `value`. `value` is
+  the residual of that line. When `device_class` is omitted the line is
+  `cpu`. It does not look at a GPU and it does not call a remote model.
   The example-org pack does not allow `train`.
 - `init --template compare` writes `fixtures/golden.txt`,
   `fixtures/answers.txt`, and `fixtures/prompt.txt`. `goldenpath run` prints

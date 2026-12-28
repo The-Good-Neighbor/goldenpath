@@ -1,4 +1,4 @@
-"""The train template prints a dataset id. It does not fit a model."""
+"""The train template fits shipped rows. It does not call a remote model."""
 import io
 import os
 import subprocess
@@ -21,7 +21,13 @@ GOOD = {
     "template": "train",
     "description": "",
 }
-RECORD = "dataset_id: sample-v1\ndevice_class: cpu\n"
+RECORD = (
+    "dataset_id: sample-v1\n"
+    "device_class: cpu\n"
+    "metric: residual\n"
+    "value: 0\n"
+)
+FIT = "intercept: 0\nslope: 2\n"
 KEYS = {
     "name", "owner", "project", "cost_center", "environment",
     "template", "description", "template_stamp",
@@ -58,6 +64,7 @@ class TestTrainTemplate(unittest.TestCase):
             self.assertEqual(proc.returncode, 0)
             self.assertEqual(proc.stderr, "")
             self.assertEqual(proc.stdout, RECORD)
+            self.assertEqual((dest / "artifacts" / "fit.txt").read_text(), FIT)
 
     def test_a_declared_device_is_printed_without_a_probe(self):
         with tempfile.TemporaryDirectory() as d:
@@ -70,7 +77,8 @@ class TestTrainTemplate(unittest.TestCase):
             proc = _run_main(dest)
             self.assertEqual(proc.returncode, 0)
             self.assertEqual(
-                proc.stdout, "dataset_id: sample-v1\ndevice_class: cuda\n"
+                proc.stdout,
+                "dataset_id: sample-v1\ndevice_class: cuda\nmetric: residual\nvalue: 0\n",
             )
 
     def test_missing_dataset_exits_2_with_no_stdout(self):
@@ -83,6 +91,7 @@ class TestTrainTemplate(unittest.TestCase):
             self.assertEqual(proc.stdout, "")
             self.assertNotIn("dataset_id", proc.stdout)
             self.assertNotIn("device_class", proc.stdout)
+            self.assertFalse((dest / "artifacts" / "fit.txt").exists())
 
     def test_record_stores_the_two_lines(self):
         with tempfile.TemporaryDirectory() as d:
@@ -96,7 +105,7 @@ class TestTrainTemplate(unittest.TestCase):
                     "--template", "train", "--output", d,
                 ])
             self.assertEqual(code, 0)
-            self.assertIn("does not fit a model", out.getvalue())
+            self.assertIn("writes artifacts/fit.txt", out.getvalue())
             out.seek(0)
             out.truncate()
             err.seek(0)

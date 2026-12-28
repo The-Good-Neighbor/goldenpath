@@ -220,8 +220,10 @@ example-org pack does not allow `eval`. `compare` pairs lines in
 `metric`, `value`, and `count`. A mismatch still exits 0. `fixtures/prompt.txt`
 is not read. The command does not call a model. The example-org pack does
 not allow `compare`. `train` reads `fixtures/sample-v1.yaml` and prints
-`dataset_id` and `device_class`. When `device_class` is omitted the line is
-`cpu`. It does not look at a GPU and it does not fit a model. The
+`dataset_id`, `device_class`, `metric`, and `value`. `value` is the residual
+of the line fit to the shipped rows, and `artifacts/fit.txt` holds the
+intercept and slope. When `device_class` is omitted the line is `cpu`. It
+does not look at a GPU and it does not call a remote model. The
 example-org pack does not allow `train`. A new directory is usable without
 changing the CLI. This is the community-contribution surface.
 
