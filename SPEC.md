@@ -29,7 +29,7 @@ cost and ownership data is clean from day one.
 
 ## MVP scope (v0.1, built)
 1. `goldenpath init <name>` — scaffold from a built-in template
-   (`ml-pipeline`, `agent`, `data-pipeline`, `eval`, `compare`). Omitted metadata defaults to
+   (`ml-pipeline`, `agent`, `data-pipeline`, `eval`, `compare`, `train`). Omitted metadata defaults to
    owner from git config, cost center `personal`, environment `dev`, and
    template `agent`. An explicit blank or invalid value is rejected.
 2. Generated project: README, `pyproject.toml`, src layout,
@@ -61,7 +61,7 @@ Single source of truth: `config/project.yaml` in each generated project.
 | `project` | yes | lowercase slug (defaults to `name`) |
 | `cost_center` | yes | alphanumeric + `._-`, no spaces |
 | `environment` | yes | one of `sandbox dev test staging prod` |
-| `template` | yes | one of `ml-pipeline agent data-pipeline eval compare` |
+| `template` | yes | one of `ml-pipeline agent data-pipeline eval compare train` |
 | `description` | no | free text |
 | `team` | no (planned) | slug; reserved for control-plane grouping |
 
@@ -87,7 +87,7 @@ managed-by=goldenpath`. Downstream cost tools group by `cost-center` /
 ## CLI commands
 ```
 goldenpath init <name> [--owner <h>] [--cost-center <cc>] [--environment <env>]
-                       [--project <p>] [--template ml-pipeline|agent|data-pipeline|eval|compare]
+                       [--project <p>] [--template ml-pipeline|agent|data-pipeline|eval|compare|train]
                        [--description <d>] [--output <dir>] [--force]
                        # defaults: git owner, personal, dev, template agent.
                        # Prints one next-step line. No prompt.
@@ -210,7 +210,7 @@ name). Each directory has a `template.yaml` manifest — name, description,
 variables with defaults, and a files list — plus template files that use
 `{{variable}}` placeholders. `config/project.yaml` is still written with
 PyYAML from the metadata mapping so quoting stays exact. Built-ins:
-`ml-pipeline`, `agent`, `data-pipeline`, `eval`, and `compare`. `eval` scores
+`ml-pipeline`, `agent`, `data-pipeline`, `eval`, `compare`, and `train`. `eval` scores
 `evals/answers.yaml` against `evals/golden.yaml` and prints a pass or fail
 line per case. `evals/judge.txt` is the prompt. The scorer does not call a
 model. `tracking.py` can log the counts when the project has MLflow.
@@ -219,7 +219,10 @@ example-org pack does not allow `eval`. `compare` pairs lines in
 `fixtures/answers.txt` with `fixtures/golden.txt` and prints `data_id`,
 `metric`, `value`, and `count`. A mismatch still exits 0. `fixtures/prompt.txt`
 is not read. The command does not call a model. The example-org pack does
-not allow `compare`. A new directory is usable without
+not allow `compare`. `train` reads `fixtures/sample-v1.yaml` and prints
+`dataset_id` and `device_class`. When `device_class` is omitted the line is
+`cpu`. It does not look at a GPU and it does not fit a model. The
+example-org pack does not allow `train`. A new directory is usable without
 changing the CLI. This is the community-contribution surface.
 
 ## Org policy
@@ -261,7 +264,7 @@ Caveat: the paid layer only has a buyer once *teams* adopt the free layer.
    already prints a Component. An MLflow server and CloudZero are not
    commands. Five to ten teams using the tool is backlog in
    `GROK_PROMPTS.md`. It is not a command and it does not stop the next
-   change. `eval` and `compare` are built-ins the example pack does not allow.
+   change. `eval`, `compare`, and `train` are built-ins the example pack does not allow.
 5. **Control plane:** hosted registry/policy/audit — the paid tier. Do not
    build it until a team pays for the weekly list.
 

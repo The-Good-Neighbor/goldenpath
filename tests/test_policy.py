@@ -84,6 +84,7 @@ class TestPolicy(unittest.TestCase):
         )
         self.assertNotIn("eval", org["templates"])
         self.assertNotIn("compare", org["templates"])
+        self.assertNotIn("train", org["templates"])
         self.assertEqual(list(PACK.rglob("template.yaml")), [])
 
 if __name__ == "__main__":

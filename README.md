@@ -83,6 +83,10 @@ dependencies.
   `data_id`, `metric`, `value`, and `count`. `value` is the number of lines
   that match. A mismatch still exits 0. `fixtures/prompt.txt` is not read.
   It does not call a model. The example-org pack does not allow this template.
+- `train` reads `fixtures/sample-v1.yaml` and prints `dataset_id` and
+  `device_class`. When that field is omitted the line is `cpu`. It does not
+  look at a GPU and it does not fit a model. The example-org pack does not
+  allow this template.
 - `ml-pipeline` does not need MLflow. Set `entry` to a command that already
   prints, or set `entry_file: config/entry.local` and put the command in
   that gitignored file. Set one of those, not both. The command is not a
@@ -339,7 +343,7 @@ repos:
       - id: goldenpath
 ```
 
-Templates: `ml-pipeline` · `agent` · `data-pipeline` · `eval` · `compare`, loaded from `templates/`
+Templates: `ml-pipeline` · `agent` · `data-pipeline` · `eval` · `compare` · `train`, loaded from `templates/`
 in this repo. A directory dropped in `templates/` or
 `~/.config/goldenpath/templates/` (with a `template.yaml` manifest) is usable
 without changing the CLI.

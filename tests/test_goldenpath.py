@@ -329,8 +329,8 @@ class TestCLI(unittest.TestCase):
 class TestTemplates(unittest.TestCase):
     def test_discovery_and_help(self):
         self.assertEqual(
-            template_names()[:5],
-            ["ml-pipeline", "agent", "data-pipeline", "eval", "compare"],
+            template_names()[:6],
+            ["ml-pipeline", "agent", "data-pipeline", "eval", "compare", "train"],
         )
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -338,7 +338,7 @@ class TestTemplates(unittest.TestCase):
                 main(["init", "--help"])
         self.assertEqual(caught.exception.code, 0)
         text = buf.getvalue()
-        for name in ("ml-pipeline", "agent", "data-pipeline", "eval", "compare"):
+        for name in ("ml-pipeline", "agent", "data-pipeline", "eval", "compare", "train"):
             self.assertIn(name, text)
 
     def test_placeholder_and_manifest(self):

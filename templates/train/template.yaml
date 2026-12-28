@@ -1,0 +1,36 @@
+name: train
+description: Print the shipped dataset id and the local device class. Does not fit a model.
+variables:
+  name: {}
+  owner: {}
+  project: {}
+  cost_center: {}
+  environment: {}
+  template:
+    default: train
+  description:
+    default: ""
+  pkg: {}
+  template_version:
+    default: "0.1.0"
+files:
+  - src: README.md.tpl
+    dest: README.md
+  - src: pyproject.toml.tpl
+    dest: pyproject.toml
+  - dest: config/project.yaml
+    render: metadata
+  - src: __init__.py
+    dest: src/{{pkg}}/__init__.py
+  - src: main.py
+    dest: src/{{pkg}}/main.py
+  - src: sample-v1.yaml
+    dest: fixtures/sample-v1.yaml
+  - src: Dockerfile.tpl
+    dest: Dockerfile
+  - src: ci.yml.tpl
+    dest: .github/workflows/ci.yml
+  - src: gitignore
+    dest: .gitignore
+  - src: test_smoke.py
+    dest: tests/test_smoke.py

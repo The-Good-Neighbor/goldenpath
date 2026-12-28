@@ -75,6 +75,8 @@ def _next_run(dest, template):
         return f"Next: {run}. It scores the shipped answers and does not call a model."
     if template == "compare":
         return f"Next: {run}. It counts matching lines and does not call a model."
+    if template == "train":
+        return f"Next: {run}. It prints the dataset id and does not fit a model."
     return f"Next: {run}"
 
 def _load(path):
